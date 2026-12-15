@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>پلتفرم جامع مدیریت و ارزیابی معاملات</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040a14">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap">
@@ -44,8 +47,6 @@ button{cursor:pointer}
 button,input,select,textarea{font:inherit;color:inherit}
 
 .app{display:flex;min-height:100vh}
-.main{display:flex;flex-direction:column;min-height:100vh}
-.main>footer{margin-top:auto;flex:0 0 auto;width:100%;padding-bottom:max(18px,env(safe-area-inset-bottom))}
 
 /* منوی سمت راست (بدون شماره) */
 .sidebar{
@@ -951,8 +952,8 @@ tr:hover td{background:rgba(255,255,255,0.025)}
       </div>
     </section>
   <footer style="text-align:center;padding:22px 12px 18px;color:var(--mut);font-size:12px;line-height:2">
-      سازنده و توسعه دهنده محمد کواز<br>
-      تمامی حقوق مادی و معنوی محفوظ می باشد
+      سازنده و توسعه‌دهنده: محمد کواز<br>
+      تمامی حقوق مادی و معنوی محفوظ می‌باشد
     </footer>
 </main>
 </div>
@@ -997,3 +998,2081 @@ tr:hover td{background:rgba(255,255,255,0.025)}
     <div class="modal-actions"><button class="btn p" type="submit">ذخیره اطلاعات</button><button class="btn" type="button" id="accountInfoCancel">انصراف</button></div>
   </form>
 </div>
+<div class="trade-modal-backdrop" id="tradeCloseModal" role="dialog" aria-modal="true" aria-labelledby="closeModalTitle">
+  <form class="trade-modal" id="closeTradeForm">
+    <div class="card-h"><h3 id="closeModalTitle">ثبت نتیجه و بستن معامله</h3><button type="button" class="btn sm" id="closeTradeModalX">✕</button></div>
+    <div class="form-grid">
+      <div class="fg"><label>نتیجه معامله</label><select id="closeStatus"><option value="win">سود شد</option><option value="loss">استاپ شد</option><option value="incomplete">ناتمام</option></select></div>
+      <div class="fg"><label id="closePnlLabel">مبلغ سود ($)</label><input type="number" id="closePnl" step="0.01" required></div>
+      <div class="fg" id="closeRewardWrap"><label>ریوارد (R)</label><input type="number" id="closeReward" step="0.01"></div>
+      <div class="close-eval-grid">
+      <div class="fg"><label>ارزیابی سایکل</label><div class="eval-control-stack"><small class="eval-caption">ارزیابی</small><button type="button" class="eval-toggle" data-eval="closeEvalCycle" data-state="">—</button></div></div>
+      <div class="fg"><label>ارزیابی استراتژی</label><div class="eval-control-stack"><small class="eval-caption">ارزیابی</small><button type="button" class="eval-toggle" data-eval="closeEvalStr" data-state="">—</button></div></div>
+      <div class="fg"><label>ارزیابی حد محافظ</label><div class="eval-control-stack"><small class="eval-caption">ارزیابی</small><button type="button" class="eval-toggle" data-eval="closeEvalGuard" data-state="">—</button></div></div>
+    </div>
+    <div class="fg" style="grid-column:1/-1"><label>توضیحات معامله</label><textarea id="closeReason" rows="3" required></textarea></div>
+      <div class="fg" style="grid-column:1/-1"><label>تصویر معامله (اختیاری)</label><input type="file" id="closeImage" accept="image/*"><img id="closeImagePreview" class="image-preview" alt="پیش‌نمایش تصویر"></div>
+    </div>
+    <div class="modal-actions"><button class="btn p" type="submit">ذخیره نتیجه و بستن معامله</button><button class="btn" type="button" id="cancelCloseTrade">انصراف</button></div>
+  </form>
+</div>
+
+
+<div class="app-alert-backdrop" id="appAlertBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="appAlertTitle" aria-describedby="appAlertText">
+  <div class="app-alert-box">
+    <div class="app-alert-head"><span class="app-alert-icon">!</span><span id="appAlertTitle">پیام سیستم</span></div>
+    <div class="app-alert-text" id="appAlertText"></div>
+    <div class="app-alert-actions"><button type="button" class="btn p" id="appAlertOk">متوجه شدم</button></div>
+  </div>
+</div>
+
+<script>
+// جایگزینی alert مرورگر با پنجره داخلی تا آدرس فایل بالای اخطار نمایش داده نشود.
+(function(){
+  const backdrop=document.getElementById('appAlertBackdrop');
+  const message=document.getElementById('appAlertText');
+  const ok=document.getElementById('appAlertOk');
+  if(!backdrop||!message||!ok) return;
+  let queue=[],opened=false;
+  function showNext(){
+    if(!queue.length){opened=false;backdrop.classList.remove('open');return;}
+    opened=true;message.textContent=String(queue.shift());backdrop.classList.add('open');ok.focus();
+  }
+  function closeAlert(){backdrop.classList.remove('open');showNext();}
+  window.alert=function(text){queue.push(text==null?'':String(text));if(!opened)showNext();};
+  ok.addEventListener('click',closeAlert);
+  backdrop.addEventListener('click',function(event){if(event.target===backdrop) closeAlert();});
+  document.addEventListener('keydown',function(event){if(event.key==='Escape'&&backdrop.classList.contains('open')) closeAlert();});
+})();
+
+const DB_KEY = 'archkav_trading_suite_v3';
+const AUTH_KEY = DB_KEY + '_auth';
+const SUPABASE_URL = 'https://caetmyoiiicgochwihqq.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_RXiFvVLZapdrbEupttYtYQ_Axg06LE0';
+const SUPABASE_SESSION_KEY = DB_KEY + '_supabase_session';
+const SUPABASE_PENDING_SIGNUP_KEY = DB_KEY + '_pending_signup';
+let supabaseSession = null;
+let cloudSaveTimer = null;
+let cloudSaveInFlight = Promise.resolve();
+let cloudLoading = false;
+try { supabaseSession = JSON.parse(localStorage.getItem(SUPABASE_SESSION_KEY) || 'null'); } catch(e) { supabaseSession = null; }
+function persistSupabaseSession(session){
+  supabaseSession = session || null;
+  if(session) localStorage.setItem(SUPABASE_SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(SUPABASE_SESSION_KEY);
+}
+async function supabaseRequest(path, options={}, retry=true){
+  const headers = Object.assign({'apikey':SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'}, options.headers||{});
+  if(supabaseSession && supabaseSession.access_token) headers.Authorization = 'Bearer ' + supabaseSession.access_token;
+  else headers.Authorization = 'Bearer ' + SUPABASE_PUBLISHABLE_KEY;
+  const response = await fetch(SUPABASE_URL + path, Object.assign({}, options, {headers}));
+  if(response.status===401 && retry && supabaseSession && supabaseSession.refresh_token){
+    const refresh = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method:'POST', headers:{'apikey':SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({refresh_token:supabaseSession.refresh_token})
+    });
+    if(refresh.ok){ persistSupabaseSession(await refresh.json()); return supabaseRequest(path, options, false); }
+    persistSupabaseSession(null);
+  }
+  const raw = await response.text();
+  let data=null; try{data=raw?JSON.parse(raw):null;}catch(e){data={message:raw};}
+  if(!response.ok) throw new Error(data?.msg || data?.message || data?.error_description || data?.error || `Supabase error ${response.status}`);
+  return data;
+}
+async function supabaseAuth(mode,email,password,name){
+  const path = mode==='register' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
+  const body = mode==='register' ? {email,password,data:{full_name:name}} : {email,password};
+  const result = await supabaseRequest(path,{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify(body)},false);
+  if(result.session) { if(result.user) result.session.user=result.user; persistSupabaseSession(result.session); }
+  else if(result.access_token) { if(result.user) result.user=result.user; persistSupabaseSession(result); }
+  return result;
+}
+function queueCloudSave(){
+  if(cloudLoading || !supabaseSession?.access_token || !getActiveAccount()) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=setTimeout(()=>{ cloudSaveInFlight=cloudSaveInFlight.then(()=>writeCloudWorkspace()).catch(err=>console.error('Cloud save failed:',err)); },700);
+}
+async function writeCloudWorkspace(){
+  const account=getActiveAccount();
+  if(!account || !supabaseSession?.access_token || String(account.id)!==String(supabaseSession.user?.id || account.id)) return;
+  const payload={user_id:account.id,workspace:getWorkspaceSnapshot(db),updated_at:new Date().toISOString()};
+  await supabaseRequest('/rest/v1/user_workspaces?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(payload)});
+}
+async function flushCloudSave(){
+  clearTimeout(cloudSaveTimer);
+  if(supabaseSession?.access_token && getActiveAccount()) cloudSaveInFlight=cloudSaveInFlight.then(()=>writeCloudWorkspace());
+  await cloudSaveInFlight;
+}
+async function loadCloudWorkspace(account){
+  if(!account || !supabaseSession?.access_token) return false;
+  cloudLoading=true;
+  try{
+    const rows=await supabaseRequest('/rest/v1/user_workspaces?select=workspace&user_id=eq.'+encodeURIComponent(account.id));
+    if(Array.isArray(rows) && rows.length && rows[0].workspace && Object.keys(rows[0].workspace).length){
+      const accounts=db.accounts||[];
+      const workspace=cloneData(rows[0].workspace);
+      if(workspace._account){ Object.assign(account,workspace._account); delete workspace._account; }
+      db={...makeFreshWorkspace(),...workspace,accounts,activeAccountId:account.id};
+      saveDB(); renderAll(); return true;
+    }
+    return false;
+  } finally { cloudLoading=false; }
+}
+async function restoreCloudSession(){
+  // توکن‌های بازگشتی از لینک تأیید ایمیل Supabase را پس از ریدایرکت دریافت کن.
+  try{
+    const hashParams=new URLSearchParams((location.hash||'').replace(/^#/,'').replace(/^\?/,'') );
+    const accessToken=hashParams.get('access_token');
+    const refreshToken=hashParams.get('refresh_token');
+    if(accessToken && refreshToken){
+      persistSupabaseSession({access_token:accessToken,refresh_token:refreshToken,token_type:hashParams.get('token_type')||'bearer',expires_in:Number(hashParams.get('expires_in')||3600)});
+      history.replaceState(null,'',location.pathname+location.search);
+    }
+  }catch(error){ console.warn('Auth redirect parsing failed:',error); }
+  if(!supabaseSession?.access_token) return;
+  try{
+    const user=await supabaseRequest('/auth/v1/user');
+    supabaseSession.user=user; persistSupabaseSession(supabaseSession);
+    let account=(db.accounts||[]).find(a=>String(a.id)===String(user.id));
+    let pending={};
+    try{ pending=JSON.parse(localStorage.getItem(SUPABASE_PENDING_SIGNUP_KEY)||'{}')||{}; }catch(e){}
+    const pendingMatches=String(pending.email||'').toLowerCase()===String(user.email||'').toLowerCase();
+    if(!account){
+      const initialCapital=pendingMatches && Number(pending.capital)>0 ? roundMoney(Number(pending.capital)) : 10000;
+      account={id:user.id,name:(pendingMatches && pending.name)||user.user_metadata?.full_name||user.email?.split('@')[0]||'کاربر',email:user.email,initialCapital,balance:initialCapital,createdAt:user.created_at||new Date().toISOString()};
+      db.accounts.push(account);
+    }
+    if(pendingMatches) localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
+    db.activeAccountId=user.id; saveDB();
+    const cloudFound=await loadCloudWorkspace(account);
+    if(!cloudFound){
+      if(pendingMatches && db.money) db.money.capital=account.initialCapital;
+      await writeCloudWorkspace();
+    }
+    renderAll();
+  }catch(error){ console.warn('Cloud session restore failed:',error); }
+}
+function accountWorkspaceKey(id){ return DB_KEY + '_user_' + encodeURIComponent(String(id)); }
+const todayISO = () => { const d = new Date(); const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,'0'); const day = String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; };
+
+const DEFAULT_DATA = {
+  strategies: [
+    {id:1, pair:'EURUSD', cycle:'سایکل ۱ - لندن', code:'ST-101', title:'شکست ساختار و پولبک', guardCode:'GD-01', guardTitle:'تایید کندل ۱۵ دقیقه', period:'پاییز ۱۴۰۵', winRate:'68%'},
+    {id:2, pair:'XAUUSD', cycle:'سایکل ۲ - نیویورک', code:'ST-204', title:'جمع‌آوری نقدینگی سقف/کف', guardCode:'GD-02', guardTitle:'عدم ورود ۱۵ دقیقه قبل خبر قرمز', period:'پاییز ۱۴۰۵', winRate:'72%'},
+    {id:3, pair:'GBPUSD', cycle:'سایکل ۱ - لندن', code:'ST-105', title:'ناحیه عرضه و تقاضای سشن', guardCode:'GD-01', guardTitle:'تایید کندل ۱۵ دقیقه', period:'زمستان ۱۴۰۵', winRate:'64%'},
+    {id:4, pair:'BTC', cycle:'سایکل ۳ - شبانه', code:'ST-301', title:'واگرایی و شکست روند', guardCode:'GD-03', guardTitle:'حداکثر ریسک ۱ درصد', period:'پاییز ۱۴۰۵', winRate:'60%'},
+    {id:5, pair:'US30', cycle:'سایکل ۲ - نیویورک', code:'ST-401', title:'مومنتوم بازگشایی وال‌استریت', guardCode:'GD-02', guardTitle:'عدم ورود ۱۵ دقیقه قبل خبر قرمز', period:'پاییز ۱۴۰۵', winRate:'70%'}
+  ],
+  trades: [
+    {id:1, date:todayISO(), sym:'XAUUSD', side:'Buy', strCode:'ST-204', status:'open', lot:0.20, entry:2645.5, pnl:0, reward:0},
+    {id:2, date:todayISO(), sym:'EURUSD', side:'Sell', strCode:'ST-101', status:'open', lot:0.50, entry:1.0840, pnl:0, reward:0},
+    {id:3, date:todayISO(), sym:'XAUUSD', side:'Buy', strCode:'ST-204', status:'win', lot:0.30, entry:2632.0, pnl:240, reward:2.4},
+    {id:4, date:todayISO(), sym:'GBPUSD', side:'Sell', strCode:'ST-105', status:'loss', lot:0.40, entry:1.2690, pnl:-100, reward:-1.0},
+    {id:5, date:todayISO(), sym:'US30', side:'Buy', strCode:'ST-401', status:'incomplete', lot:0.15, entry:43850, pnl:15, reward:0.2},
+    {id:6, date:'2026-12-02', sym:'EURUSD', side:'Buy', strCode:'ST-101', status:'win', lot:0.50, entry:1.0790, pnl:190, reward:1.9},
+    {id:7, date:'2026-11-24', sym:'BTC', side:'Buy', strCode:'ST-301', status:'win', lot:0.10, entry:94200, pnl:320, reward:3.2}
+  ],
+  backtests: [
+    {id:1, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'win', r:2.5},
+    {id:2, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'win', r:2.0},
+    {id:3, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'loss', r:-1.0},
+    {id:4, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'incomplete', r:0},
+    {id:5, pair:'EURUSD', strCode:'ST-101', cycle:'سایکل ۱ - لندن', period:'پاییز ۱۴۰۵', type:'win', r:2.2},
+    {id:6, pair:'EURUSD', strCode:'ST-101', cycle:'سایکل ۱ - لندن', period:'پاییز ۱۴۰۵', type:'loss', r:-1.0}
+  ],
+  customWeeks: [
+    {id:1, name:'هفته اول آذر', startDate:'2026-11-22'},
+    {id:2, name:'هفته دوم آذر', startDate:'2026-11-29'},
+    {id:3, name:'هفته سوم آذر', startDate:'2026-12-06'}
+  ],
+  customMonths: [
+    {id:1, name:'آذر ۱۴۰۵', startDate:'2026-11-22'},
+    {id:2, name:'آبان ۱۴۰۵', startDate:'2026-10-23'}
+  ]
+};
+
+let db = loadDB();
+db.psy = db.psy || [
+  {id:1, state:'ترس (FOMO / ترس از ضرر)'},
+  {id:2, state:'انتقام‌جویی'},
+  {id:3, state:'طمع'}
+];
+db.psyRules = db.psyRules || [];
+// مهاجرت قوانین روانی قدیمی به فهرست مستقل قوانین
+(db.psy||[]).forEach(x=>{ if(x.rule && !(db.psyRules||[]).some(r=>r.title===x.state && r.text===x.rule)) db.psyRules.push({id:Date.now()+Math.random(),code:nextAutoCode('P',db.psyRules,'code'),title:x.state,text:x.rule}); });
+db.money = db.money || {capital:10000, riskPct:1, dailyLossPct:3, weeklyLossPct:6};
+db.accounts = Array.isArray(db.accounts) ? db.accounts : [];
+db.activeAccountId = db.activeAccountId ?? null;
+if(db.activeAccountId && !(db.accounts||[]).some(a=>String(a.id)===String(db.activeAccountId) && !!a.email)) db.activeAccountId=null;
+db.moneyPlans = db.moneyPlans || [{id:1, name:'ریسک ثابت ۱٪', risk:1}, {id:2, name:'ریسک ۰.۵٪ (محتاطانه)', risk:0.5}, {id:3, name:'ریسک ۲٪ (تهاجمی)', risk:2}];
+db.rules = db.rules || [];
+function nextAutoCode(prefix, list, field='code'){
+  const nums = (list||[]).map(x => String(x[field]||'').match(new RegExp('^'+prefix+'-(\\d+)$'))).filter(Boolean).map(m=>Number(m[1]));
+  return `${prefix}-${String(Math.max(100,...nums)+1).padStart(3,'0')}`;
+}
+// یکدست‌سازی کدهای قدیمی و اتصال ارجاعات ژورنال/بک‌تست به کدهای خودکار
+(function migrateAutoCodes(){
+  const oldToNew = new Map();
+  (db.strategies||[]).forEach(st=>{
+    const old=st.code;
+    if(!/^E-\d+$/.test(String(st.code||''))) st.code=nextAutoCode('E',db.strategies.filter(x=>x!==st),'code');
+    if(old) oldToNew.set(`${st.pair}|${old}`,st.code);
+    if(!/^H-\d+$/.test(String(st.guardCode||''))) st.guardCode=nextAutoCode('H',db.strategies.filter(x=>x!==st),'guardCode');
+  });
+  (db.trades||[]).forEach(t=>{ const n=oldToNew.get(`${t.sym}|${t.strCode}`); if(n) t.strCode=n; });
+  (db.backtests||[]).forEach(b=>{ const n=oldToNew.get(`${b.pair}|${b.strCode}`); if(n) b.strCode=n; });
+  (db.rules||[]).forEach(r=>{ if(!r.code) r.code=nextAutoCode('R',db.rules,'code'); });
+  (db.psy||[]).forEach(r=>{ if(!r.code) r.code=nextAutoCode('P',db.psy,'code'); });
+})();
+// کد اختصاصی و یکتای معاملاتی برای تمام معاملات قدیمی و جدید
+(function migrateTradeCodes(){
+  const used=new Set();
+  (db.trades||[]).forEach(t=>{
+    if(!t.tradeCode || used.has(String(t.tradeCode))){
+      let code=nextAutoCode('TR',db.trades,'tradeCode');
+      while(used.has(code)) code=`TR-${String(Number(code.split('-')[1])+1).padStart(4,'0')}`;
+      t.tradeCode=code;
+    }
+    used.add(String(t.tradeCode));
+  });
+})();
+function loadDB(){
+  let base;
+  let auth={};
+  try{
+    const raw=localStorage.getItem(DB_KEY);
+    base=raw ? JSON.parse(raw) : structuredClone(DEFAULT_DATA);
+  }catch(e){ base=structuredClone(DEFAULT_DATA); }
+  try{ auth=JSON.parse(localStorage.getItem(AUTH_KEY)||'{}')||{}; }catch(e){ auth={}; }
+  const accounts=Array.isArray(auth.accounts) ? auth.accounts : (Array.isArray(base.accounts) ? base.accounts : []);
+  let activeAccountId=auth.activeAccountId ?? base.activeAccountId ?? null;
+  if(activeAccountId && !accounts.some(a=>String(a.id)===String(activeAccountId) && !!a.email)) activeAccountId=null;
+  if(activeAccountId){
+    try{
+      const saved=localStorage.getItem(accountWorkspaceKey(activeAccountId));
+      if(saved) base={...structuredClone(DEFAULT_DATA),...JSON.parse(saved)};
+    }catch(e){}
+  }
+  base.accounts=accounts;
+  base.activeAccountId=activeAccountId;
+  return base;
+}
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+function getActiveAccount(){
+  return (db.accounts||[]).find(a=>String(a.id)===String(db.activeAccountId) && !!a.email) || null;
+}
+function roundMoney(value){ return Math.round((Number(value||0)+Number.EPSILON)*100)/100; }
+function cloneData(value){ return JSON.parse(JSON.stringify(value)); }
+function getWorkspaceSnapshot(source=db){
+  const snapshot={};
+  Object.keys(source||{}).forEach(key=>{
+    if(key!=='accounts' && key!=='activeAccountId') snapshot[key]=source[key];
+  });
+  const active=(source.accounts||[]).find(a=>String(a.id)===String(source.activeAccountId));
+  if(active) snapshot._account={name:active.name,email:active.email,initialCapital:active.initialCapital,balance:active.balance,createdAt:active.createdAt};
+  return cloneData(snapshot);
+}
+function makeFreshWorkspace(){
+  const fresh=cloneData(DEFAULT_DATA);
+  fresh.psy=[
+    {id:1,state:'ترس (FOMO / ترس از ضرر)'},
+    {id:2,state:'انتقام‌جویی'},
+    {id:3,state:'طمع'}
+  ];
+  fresh.psyRules=[];
+  fresh.money={capital:10000,riskPct:1,dailyLossPct:3,weeklyLossPct:6};
+  fresh.moneyPlans=[
+    {id:1,name:'ریسک ثابت ۱٪',risk:1},
+    {id:2,name:'ریسک ۰.۵٪ (محتاطانه)',risk:0.5},
+    {id:3,name:'ریسک ۲٪ (تهاجمی)',risk:2}
+  ];
+  fresh.rules=[];
+  const oldToNew=new Map();
+  (fresh.strategies||[]).forEach(st=>{
+    const old=st.code;
+    if(!/^E-\d+$/.test(String(st.code||''))) st.code=nextAutoCode('E',(fresh.strategies||[]).filter(x=>x!==st),'code');
+    if(old) oldToNew.set(`${st.pair}|${old}`,st.code);
+    if(!/^H-\d+$/.test(String(st.guardCode||''))) st.guardCode=nextAutoCode('H',(fresh.strategies||[]).filter(x=>x!==st),'guardCode');
+  });
+  (fresh.trades||[]).forEach(t=>{const code=oldToNew.get(`${t.sym}|${t.strCode}`);if(code)t.strCode=code;});
+  (fresh.backtests||[]).forEach(b=>{const code=oldToNew.get(`${b.pair}|${b.strCode}`);if(code)b.strCode=code;});
+  return fresh;
+}
+function saveDB(){
+  try{
+    const active=getActiveAccount();
+    if(active) localStorage.setItem(accountWorkspaceKey(active.id),JSON.stringify(getWorkspaceSnapshot(db)));
+    const accountRecords=(db.accounts||[]).map(a=>({
+      id:a.id,name:a.name,email:a.email,initialCapital:a.initialCapital,balance:a.balance,createdAt:a.createdAt
+    }));
+    localStorage.setItem(AUTH_KEY,JSON.stringify({accounts:accountRecords,activeAccountId:db.activeAccountId??null}));
+    // پس از انتقال داده‌ها به فضای اختصاصی حساب، نسخه قدیمی حذف می‌شود تا داده‌ها دوبار فضا نگیرند.
+    if(accountRecords.some(a=>!!a.email)) localStorage.removeItem(DB_KEY);
+    else localStorage.setItem(DB_KEY,JSON.stringify(db));
+  }catch(error){alert('ذخیره‌سازی مرورگر پر شده است. حجم تصویرهای معامله را کم کن یا بعضی تصویرهای قدیمی را حذف کن.');}
+  queueCloudSave();
+}
+function activateAccount(account,fallbackWorkspace=null){
+  if(!account) return;
+  saveDB();
+  const accounts=db.accounts||[];
+  const selected=accounts.find(a=>String(a.id)===String(account.id));
+  let workspace=fallbackWorkspace;
+  try{
+    const saved=localStorage.getItem(accountWorkspaceKey(selected.id));
+    if(saved) workspace=JSON.parse(saved);
+  }catch(e){}
+  if(!workspace) workspace=makeFreshWorkspace();
+  db={...makeFreshWorkspace(),...cloneData(workspace),accounts,activeAccountId:selected.id};
+  db.psy=db.psy||[];db.psyRules=db.psyRules||[];
+  db.money=db.money||{capital:10000,riskPct:1,dailyLossPct:3,weeklyLossPct:6};
+  db.moneyPlans=db.moneyPlans||[{id:1,name:'ریسک ثابت ۱٪',risk:1},{id:2,name:'ریسک ۰.۵٪ (محتاطانه)',risk:0.5},{id:3,name:'ریسک ۲٪ (تهاجمی)',risk:2}];
+  db.rules=db.rules||[];
+  saveDB();
+  closeAccountAuth();
+  renderAll();
+}
+function renderAccountButton(){
+  const account=getActiveAccount();
+  $('#accountButtonLabel').textContent=account ? account.name : 'حساب';
+  $('#accountButton').setAttribute('aria-expanded',$('#accountMenu').classList.contains('open')?'true':'false');
+}
+function openAccountAuth(tab='register'){
+  $('#accountMenu').classList.remove('open');
+  $('#accountButton').setAttribute('aria-expanded','false');
+  $('#accountAuthModal').classList.add('open');
+  setAccountAuthTab(tab);
+  const target=tab==='login' ? $('#accountLoginEmail') : $('#accountRegisterName');
+  setTimeout(()=>target.focus(),30);
+}
+function closeAccountAuth(){
+  $('#accountAuthModal').classList.remove('open');
+  $('#accountRegisterForm').reset();
+  $('#accountLoginForm').reset();
+}
+function setAccountAuthTab(tab){
+  const isLogin=tab==='login';
+  $('#accountRegisterTab').classList.toggle('active',!isLogin);
+  $('#accountLoginTab').classList.toggle('active',isLogin);
+  $('#accountRegisterTab').setAttribute('aria-selected',String(!isLogin));
+  $('#accountLoginTab').setAttribute('aria-selected',String(isLogin));
+  $('#accountRegisterForm').classList.toggle('active',!isLogin);
+  $('#accountLoginForm').classList.toggle('active',isLogin);
+}
+function openAccountInfo(){
+  const account=getActiveAccount();
+  if(!account) return openAccountAuth('login');
+  $('#accountMenu').classList.remove('open');
+  $('#accountButton').setAttribute('aria-expanded','false');
+  $('#accountInfoName').value=account.name;
+  $('#accountInfoEmail').value=account.email||'';
+  $('#accountInfoCapital').value=Number(account.balance||0).toFixed(2);
+  $('#accountInfoModal').classList.add('open');
+  $('#accountInfoCapital').focus();
+}
+function closeAccountInfo(){ $('#accountInfoModal').classList.remove('open'); }
+function applyTradePnlToAccount(trade){
+  if(!trade || trade.accountPnlApplied) return false;
+  let account=(db.accounts||[]).find(a=>String(a.id)===String(trade.accountId)) || null;
+  if(!account && (trade.accountId===undefined || trade.accountId===null || trade.accountId==='')){
+    account=getActiveAccount();
+    if(account) trade.accountId=account.id;
+  }
+  if(!account) return false;
+  const pnl=Number(trade.pnl||0);
+  if(!Number.isFinite(pnl)) return false;
+  account.balance=roundMoney(Number(account.balance||0)+pnl);
+  trade.accountPnlAmount=pnl;
+  trade.accountPnlApplied=true;
+  return true;
+}
+function reverseTradePnlFromAccount(trade){
+  if(!trade || !trade.accountPnlApplied) return;
+  const account=(db.accounts||[]).find(a=>String(a.id)===String(trade.accountId));
+  const applied=Number(trade.accountPnlAmount ?? trade.pnl ?? 0);
+  if(account && Number.isFinite(applied)) account.balance=roundMoney(Number(account.balance||0)-applied);
+  trade.accountPnlApplied=false;
+  delete trade.accountPnlAmount;
+}
+async function createPasswordHash(password,saltBase64,iterations=210000){
+  if(!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues){
+    throw new Error('مرورگر از روش امن ذخیره رمز عبور پشتیبانی نمی‌کند. داشبورد را در نسخه جدید Chrome، Edge یا Firefox باز کن.');
+  }
+  const salt=saltBase64 ? Uint8Array.from(atob(saltBase64),c=>c.charCodeAt(0)) : crypto.getRandomValues(new Uint8Array(16));
+  const saltText=btoa(String.fromCharCode(...salt));
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations,hash:'SHA-256'},key,256);
+  const hash=Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
+  return {salt:saltText,hash,iterations};
+}
+$('#accountButton').addEventListener('click',()=>{
+  const account=getActiveAccount();
+  if(!account){openAccountAuth('register');return;}
+  const open=!$('#accountMenu').classList.contains('open');
+  $('#accountMenu').classList.toggle('open',open);
+  $('#accountButton').setAttribute('aria-expanded',open?'true':'false');
+});
+$('#accountInfoButton').addEventListener('click',openAccountInfo);
+$('#accountLogoutButton').addEventListener('click',async()=>{
+  if(!getActiveAccount()) return;
+  if(!confirm('از حساب فعلی خارج می‌شوی. اطلاعات و موجودی آن در فضای ابری ذخیره می‌ماند. ادامه می‌دهی؟')) return;
+  try{ await flushCloudSave(); }catch(error){ alert('همگام‌سازی کامل نشد: '+error.message); return; }
+  try{ if(supabaseSession?.access_token) await supabaseRequest('/auth/v1/logout',{method:'POST'},false); }catch(error){ console.warn('Sign out request failed:',error); }
+  persistSupabaseSession(null);
+  const savedAccounts=db.accounts||[];
+  db={...makeFreshWorkspace(),accounts:savedAccounts,activeAccountId:null};
+  $('#accountMenu').classList.remove('open');
+  saveDB(); renderAll();
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#accountArea')){
+    $('#accountMenu').classList.remove('open');
+    $('#accountButton').setAttribute('aria-expanded','false');
+  }
+});
+$('#accountAuthClose').addEventListener('click',closeAccountAuth);
+$('#accountAuthModal').addEventListener('click',e=>{if(e.target.id==='accountAuthModal')closeAccountAuth();});
+$('#accountRegisterTab').addEventListener('click',()=>setAccountAuthTab('register'));
+$('#accountLoginTab').addEventListener('click',()=>setAccountAuthTab('login'));
+$('#accountRegisterForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('#accountRegisterName').value.trim();
+  const email=$('#accountRegisterEmail').value.trim().toLowerCase();
+  const password=$('#accountRegisterPassword').value;
+  const capital=Number($('#accountRegisterCapital').value);
+  if(!name){alert('اسم حساب را وارد کن.');return;}
+  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('یک ایمیل معتبر وارد کن.');return;}
+  if(password.length<8){alert('رمز عبور باید حداقل ۸ کاراکتر باشد.');return;}
+  if(!Number.isFinite(capital)||capital<=0){alert('سرمایه اولیه باید بیشتر از صفر باشد.');return;}
+  try{
+    // اطلاعات غیرمحرمانه فرم تا زمان تأیید ایمیل نگهداری می‌شود؛ هرگز رمز عبور ذخیره نمی‌شود.
+    localStorage.setItem(SUPABASE_PENDING_SIGNUP_KEY,JSON.stringify({name,email,capital:roundMoney(capital)}));
+    const result=await supabaseAuth('register',email,password,name);
+    if(!result.session && !result.access_token){
+      alert('ثبت‌نام انجام شد. برای فعال‌سازی حساب، ایمیل تأیید ارسال‌شده را باز کن و سپس وارد شو.');
+      setAccountAuthTab('login'); $('#accountLoginEmail').value=email; return;
+    }
+    const user=result.user || supabaseSession?.user;
+    if(!user?.id) throw new Error('شناسه کاربر از سرویس احراز هویت دریافت نشد.');
+    supabaseSession.user=user; persistSupabaseSession(supabaseSession);
+    const account={id:user.id,name,email,initialCapital:roundMoney(capital),balance:roundMoney(capital),createdAt:user.created_at||new Date().toISOString()};
+    db.accounts=(db.accounts||[]).filter(a=>String(a.id)!==String(user.id)); db.accounts.push(account);
+    activateAccount(account,makeFreshWorkspace());
+    localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
+    const cloudFound=await loadCloudWorkspace(account);
+    if(!cloudFound) await writeCloudWorkspace();
+    alert('حساب با موفقیت ساخته شد و همگام‌سازی ابری فعال است.');
+  }catch(error){ alert(error.message||'ثبت حساب انجام نشد. دوباره تلاش کن.'); }
+});
+$('#accountLoginForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const email=$('#accountLoginEmail').value.trim().toLowerCase();
+  const password=$('#accountLoginPassword').value;
+  if(!email || !password){alert('ایمیل و رمز عبور را وارد کن.');return;}
+  try{
+    const result=await supabaseAuth('login',email,password);
+    const user=result.user || supabaseSession?.user;
+    if(!user?.id) throw new Error('اطلاعات حساب از سرویس دریافت نشد.');
+    supabaseSession.user=user; persistSupabaseSession(supabaseSession);
+    let account=(db.accounts||[]).find(a=>String(a.id)===String(user.id));
+    if(!account){account={id:user.id,name:user.user_metadata?.full_name||email.split('@')[0],email,initialCapital:10000,balance:10000,createdAt:user.created_at||new Date().toISOString()};db.accounts.push(account);}
+    account.email=email; account.name=account.name||user.user_metadata?.full_name||email.split('@')[0];
+    activateAccount(account,makeFreshWorkspace());
+    const cloudFound=await loadCloudWorkspace(account);
+    if(!cloudFound) await writeCloudWorkspace();
+    alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
+  }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
+});
+$('#accountInfoClose').addEventListener('click',closeAccountInfo);
+$('#accountInfoCancel').addEventListener('click',closeAccountInfo);
+$('#accountInfoModal').addEventListener('click',e=>{if(e.target.id==='accountInfoModal')closeAccountInfo();});
+$('#accountInfoForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const account=getActiveAccount();
+  const balance=Number($('#accountInfoCapital').value);
+  if(!account) return closeAccountInfo();
+  if(!Number.isFinite(balance)||balance<0){alert('موجودی حساب نمی‌تواند منفی باشد.');return;}
+  account.balance=roundMoney(balance);
+  closeAccountInfo();
+  saveDB();
+  renderAll();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    closeAccountAuth();closeAccountInfo();
+    $('#accountMenu').classList.remove('open');
+    $('#accountButton').setAttribute('aria-expanded','false');
+  }
+});
+
+// تبدیل ارقام فارسی/عربی به انگلیسی
+function toEnDigits(str){
+  return String(str).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+
+// تبدیل تاریخ شمسی (YYYY/MM/DD یا YYYY-MM-DD) به میلادی ISO
+function jalaliToGregorianISO(jy, jm, jd){
+  jy = parseInt(jy, 10); jm = parseInt(jm, 10); jd = parseInt(jd, 10);
+  let gy = (jy <= 979) ? 621 : 1600;
+  jy -= (jy <= 979) ? 0 : 979;
+  let days = (365 * jy) + (Math.floor(jy / 33) * 8) + Math.floor(((jy % 33) + 3) / 4) + 78 + jd + ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+  gy += 400 * Math.floor(days / 146097);
+  days %= 146097;
+  if(days > 36524){ gy += 100 * Math.floor(--days / 36524); days %= 36524; if(days >= 365) days++; }
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  gy += Math.floor((days - 1) / 365);
+  if(days > 365) days = (days - 1) % 365;
+  let gd = days + 1;
+  const sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 0;
+  for(gm = 0; gm < 13 && gd > sal_a[gm]; gm++) gd -= sal_a[gm];
+  return `${gy}-${String(gm).padStart(2,'0')}-${String(gd).padStart(2,'0')}`;
+}
+
+// پارس هوشمند تاریخ ورودی (چه کاربر شمسی بنویسد چه میلادی)
+function parseSmartDateInput(raw){
+  const s = toEnDigits(raw).trim().replace(/\//g, '-');
+  const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if(!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if(y < 1700){
+    return jalaliToGregorianISO(y, mo, d);
+  }
+  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+
+// نمایش همزمان معادل خورشیدی و میلادی
+function formatDualDate(isoStr){
+  if(!isoStr) return '---';
+  const d = new Date(isoStr + 'T12:00:00');
+  if(isNaN(d)) return isoStr;
+  const jalali = d.toLocaleDateString('fa-IR', {year:'numeric', month:'long', day:'numeric'});
+  const greg = d.toLocaleDateString('en-US', {year:'numeric', month:'short', day:'numeric'});
+  return `${jalali} | ${greg}`;
+}
+
+const TITLES = {
+  dashboard:'داشبورد معاملاتی',
+  clock:'ساعت جهانی بازارها',
+  news:'تقویم اخبار اقتصادی',
+  journal:'ثبت معاملات ژورنال',
+  archive:'بایگانی ژورنال معاملاتی',
+  rules:'قوانین معاملاتی',
+  strategy:'استراتژی‌های معاملاتی',
+  psy:'استراتژی‌های روانی',
+  money:'مدیریت سرمایه',
+  backtest:'ثبت بک‌تست',
+  backtestResults:'نتایج بک‌تست استراتژی‌ها',
+  backtestArchive:'بایگانی بک‌تست',
+  chart:'چارت آنلاین TradingView',
+  reports:'گزارش‌گیری جامع عملکرد'
+};
+
+function setMobileMenu(open){
+  const sidebar = $('#appSidebar');
+  const toggle = $('#mobileMenuToggle');
+  sidebar.classList.toggle('open', !!open);
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function switchSection(sec){
+  $$('.nav-item[data-sec]').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+  $('#strategyNavBtn').classList.toggle('active', sec === 'strategy' || sec === 'psy');
+  $('#journalNavBtn').classList.toggle('active', sec === 'journal' || sec === 'archive' || sec === 'rules');
+  $('#backtestNavBtn').classList.toggle('active', ['backtest','backtestResults','backtestArchive'].includes(sec));
+  if(['strategy','psy'].includes(sec)) $('#strategyNavGroup').classList.add('expanded');
+  if(['journal','archive','rules'].includes(sec)) $('#journalNavGroup').classList.add('expanded');
+  if(['backtest','backtestResults','backtestArchive'].includes(sec)) $('#backtestNavGroup').classList.add('expanded');
+  $('#strategyNavBtn').setAttribute('aria-expanded', $('#strategyNavGroup').classList.contains('expanded') ? 'true' : 'false');
+  $('#journalNavBtn').setAttribute('aria-expanded', $('#journalNavGroup').classList.contains('expanded') ? 'true' : 'false');
+  $('#backtestNavBtn').setAttribute('aria-expanded', $('#backtestNavGroup').classList.contains('expanded') ? 'true' : 'false');
+  $$('.section').forEach(section => section.classList.toggle('active', section.id === 'sec-' + sec));
+  $('#pageTitle').textContent = TITLES[sec] || '';
+  if(sec === 'news') renderNews($('#newsDateInput').value || todayISO());
+  if(sec === 'chart' && !$('#tvContainer').dataset.loaded) loadTradingView('FX:EURUSD');
+  if(sec === 'archive') renderArchiveSection();
+  if(sec === 'backtestResults') renderBacktestReports();
+  if(sec === 'backtestArchive') renderBacktestArchive();
+  if(sec === 'rules') renderRulesSection();
+}
+$('#strategyNavBtn').addEventListener('click', () => {
+  const open = !$('#strategyNavGroup').classList.contains('expanded');
+  $('#strategyNavGroup').classList.toggle('expanded', open);
+  $('#strategyNavBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+$('#journalNavBtn').addEventListener('click', () => {
+  const open = !$('#journalNavGroup').classList.contains('expanded');
+  $('#journalNavGroup').classList.toggle('expanded', open);
+  $('#journalNavBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+$('#backtestNavBtn').addEventListener('click', () => {
+  const open = !$('#backtestNavGroup').classList.contains('expanded');
+  $('#backtestNavGroup').classList.toggle('expanded', open);
+  $('#backtestNavBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+$$('.nav-item[data-sec]').forEach(btn => btn.addEventListener('click', () => {
+  switchSection(btn.dataset.sec);
+  if(window.matchMedia('(max-width: 768px)').matches) setMobileMenu(false);
+}));
+$('#mobileMenuToggle').addEventListener('click', () => setMobileMenu(!$('#appSidebar').classList.contains('open')));
+document.addEventListener('click', e => {
+  if(!window.matchMedia('(max-width: 768px)').matches) return;
+  if(!$('#appSidebar').contains(e.target) && !$('#mobileMenuToggle').contains(e.target)) setMobileMenu(false);
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ setMobileMenu(false); closeTradeModal(); } });
+
+// ==================== ساعت‌های لحظه‌ای ====================
+function updateClocks(){
+  const now = new Date();
+  $('#clk-tehran').textContent = now.toLocaleTimeString('en-GB', {timeZone:'Asia/Tehran'});
+  $('#clk-london').textContent = now.toLocaleTimeString('en-GB', {timeZone:'Europe/London'});
+  $('#clk-ny').textContent = now.toLocaleTimeString('en-GB', {timeZone:'America/New_York'});
+  $('#date-jalali').textContent = now.toLocaleDateString('fa-IR', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  $('#date-greg').textContent = now.toLocaleDateString('en-US', {weekday:'short', year:'numeric', month:'short', day:'numeric'});
+
+  const tz = $('#clockTzSelect').value;
+  $('#selectedTzTime').textContent = now.toLocaleTimeString('en-GB', {timeZone:tz});
+  $('#selectedTzLabel').textContent = $('#clockTzSelect').selectedOptions[0].text;
+  renderMarket24hClock(now, tz);
+}
+setInterval(updateClocks, 1000);
+
+function renderMarket24hClock(now, tz){
+  const tehranParts = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Tehran', hour:'numeric', minute:'numeric', hour12:false}).formatToParts(now);
+  const thH = Number(tehranParts.find(p=>p.type==='hour').value) + Number(tehranParts.find(p=>p.type==='minute').value)/60;
+
+  // ---- کمک‌تابع‌ها برای تبدیل ساعت بازارهای محلی به ساعت ایران (با لحاظ ساعت تابستانی) ----
+  const tzOffsetMin = (zone) => {
+    const d = new Date(Math.floor(now.getTime()/1000)*1000);
+    const p = new Intl.DateTimeFormat('en-US', {timeZone:zone, hourCycle:'h23', year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric', second:'numeric'}).formatToParts(d);
+    const v = t => Number(p.find(x => x.type === t).value);
+    return (Date.UTC(v('year'), v('month')-1, v('day'), v('hour'), v('minute'), v('second')) - d.getTime()) / 60000;
+  };
+  const faDigits = str => str.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const fmtH = h => { h = ((h % 24) + 24) % 24; const hh = Math.floor(h), mm = Math.round((h-hh)*60); return faDigits(String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0')); };
+  const localNow = (zone) => {
+    const p = new Intl.DateTimeFormat('en-US', {timeZone:zone, hourCycle:'h23', weekday:'short', hour:'numeric', minute:'numeric'}).formatToParts(now);
+    const wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.find(x => x.type === 'weekday').value);
+    return {wd, h: Number(p.find(x => x.type === 'hour').value) + Number(p.find(x => x.type === 'minute').value)/60};
+  };
+  const offTeh = tzOffsetMin('Asia/Tehran');
+
+  const WEEK = [1,2,3,4,5];
+  const stockMarkets = [
+    {name:'بازار سیدنی (Sydney)',        tz:'Australia/Sydney',  off:11,  ls:10,  le:16,   days:WEEK,        color:'#00d4ff', note:'ساعت تابستانی استرالیا'},
+    {name:'بازار توکیو (Tokyo)',         tz:'Asia/Tokyo',        off:9,   ls:9,   le:15.5, days:WEEK,        color:'#a855f7', note:'با وقفه ناهار'},
+    {name:'بازار لندن (London)',         tz:'Europe/London',     off:0,   ls:8,   le:16.5, days:WEEK,        color:'#1fe374'},
+    {name:'بازار نیویورک (New York)',    tz:'America/New_York',  off:-5,  ls:9.5, le:16,   days:WEEK,        color:'#ff9f1c'},
+    {name:'بازار شیکاگو (Chicago)',      tz:'America/Chicago', off:-6,   ls:8.5, le:15,   days:WEEK,        color:'#ec4899'},
+    {name:'بازار ریاض (Riyadh)',         tz:'Asia/Riyadh', off:3,       ls:10,  le:15,   days:[0,1,2,3,4], color:'#facc15', note:'یکشنبه تا پنجشنبه'},
+    {name:'بازار دبی (Dubai)',           tz:'Asia/Dubai', off:4,        ls:10,  le:14.75,days:WEEK,        color:'#2b7fff'},
+    {name:'بازار سائوپائولو (São Paulo)',tz:'America/Sao_Paulo', off:-3, ls:10,  le:17,   days:WEEK,        color:'#ffffff'},
+    {name:'بازار تورنتو (Toronto)',      tz:'America/Toronto', off:-5,   ls:9.5, le:16,   days:WEEK,        color:'#5eead4'},
+    {name:'بازار شانگهای (Shanghai)',    tz:'Asia/Shanghai', off:8,     ls:9.5, le:15,   days:WEEK,        color:'#a3e635', note:'با وقفه ناهار'}
+  ].map(m => {
+    const shift = 3.5 - m.off;   // ایران همیشه UTC+3:30 (بدون ساعت تابستانی)
+    const iranStart = (((m.ls + shift) % 24) + 24) % 24;
+    const iranEnd   = (((m.le + shift) % 24) + 24) % 24;
+    const loc = new Date(now.getTime() + m.off*3600000);
+    const wd = loc.getUTCDay(), lh = loc.getUTCHours() + loc.getUTCMinutes()/60;
+    const open = m.days.includes(wd) && lh >= m.ls && lh < m.le;
+    return {...m, iranStart, iranEnd, open, rangeTxt: `${fmtH(iranStart)} تا ${fmtH(iranEnd)}` + (m.note ? ` (${m.note})` : '')};
+  });
+
+  const allMarkets = stockMarkets;
+
+  const rowHtml = m => `
+      <div class="sess-row">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="flex-shrink:0;width:14px;height:14px;border-radius:50%;background:${m.color};box-shadow:0 0 10px ${m.color}aa"></span>
+          <div>
+            <b style="color:#fff;font-size:14px">${m.name}</b>
+            <div style="font-size:12px;color:var(--mut)">ساعت فعالیت به وقت ایران: ${m.rangeTxt}</div>
+          </div>
+        </div>
+        <span class="tag ${m.open?'open':'closed'}" style="font-size:12.5px;padding:4px 14px">${m.open ? 'OPEN' : 'CLOSED'}</span>
+      </div>`;
+  const grp = t => `<div style="font-size:12px;color:var(--mut);font-weight:700;margin:4px 2px 0">${t}</div>`;
+  $('#iranSessionsList').innerHTML = allMarkets.map(rowHtml).join('');
+
+  const tzParts = new Intl.DateTimeFormat('en-GB', {timeZone:tz, hour:'numeric', minute:'numeric', hour12:false}).formatToParts(now);
+  const curH = Number(tzParts.find(p=>p.type==='hour').value) + Number(tzParts.find(p=>p.type==='minute').value)/60;
+  const cx = 160, cy = 160;
+
+  function arcPath(r, startH, endH){
+    const a1 = ((startH / 24) * 360 - 90) * Math.PI / 180;
+    const a2 = ((endH / 24) * 360 - 90) * Math.PI / 180;
+    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+    const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+    const diff = (endH - startH + 24) % 24;
+    const large = diff > 12 ? 1 : 0;
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+
+  let ticks = '';
+  for(let h=0; h<24; h++){
+    const ang = ((h/24)*360 - 90) * Math.PI / 180;
+    const tx = cx + 136 * Math.cos(ang), ty = cy + 136 * Math.sin(ang);
+    ticks += `<text x="${tx.toFixed(1)}" y="${(ty+4).toFixed(1)}" fill="#9bb4d0" font-size="10" text-anchor="middle">${h}</text>`;
+  }
+
+  const handAng = ((curH/24)*360 - 90) * Math.PI / 180;
+  const hx = cx + 122 * Math.cos(handAng), hy = cy + 122 * Math.sin(handAng);
+
+  $('#marketWheelSvg').innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="148" fill="#071324" stroke="#223b5e" stroke-width="2"/>
+    <circle cx="${cx}" cy="${cy}" r="120" fill="none" stroke="#162a46" stroke-width="1"/>
+    ${ticks}
+    ${allMarkets.map((m,i) => {
+      const r = 114 - i*10;
+      return m.always
+        ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="6" opacity="0.55"/>`
+        : `<path d="${arcPath(r, m.iranStart, m.iranEnd)}" fill="none" stroke="${m.color}" stroke-width="6" stroke-linecap="round" opacity="${m.open?1:0.6}"/>`;
+    }).join('')}
+    <line x1="${cx}" y1="${cy}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#ff4d4d" stroke-width="2.5"/>
+    <circle cx="${cx}" cy="${cy}" r="5" fill="#fff"/>
+  `;
+}
+
+// ==================== داشبورد ====================
+let dashRange = 'weekly';
+function renderDashboard(){
+  const today = todayISO();
+  const openTrades = db.trades.filter(t => t.status === 'open');
+  $('#openCountBig').textContent = `${openTrades.length} معامله`;
+  $('#openBadge').textContent = `تعداد معاملات باز: ${openTrades.length.toLocaleString('fa-IR')}`;
+
+  $('#openTradesBody').innerHTML = openTrades.length ? openTrades.map(t => `
+    <tr>
+      <td data-label="جفت ارز"><b>${t.sym}</b></td><td data-label="جهت" class="${t.side==='Buy'?'pos':'neg'}">${t.side}</td>
+      <td data-label="استراتژی">${t.strCode || '—'}</td><td data-label="حجم" class="ltr">${t.lot}</td><td data-label="دلیل">${t.reason || '—'}</td>
+      <td data-label="عملیات"><button class="btn sm p" onclick="closeOpenTrade(${t.id})">ثبت نتیجه و بستن</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" style="color:var(--mut);text-align:center">هیچ معامله بازی وجود ندارد</td></tr>';
+
+  const todayClosed = db.trades.filter(t => t.date === today && t.status !== 'open');
+  const wins = todayClosed.filter(t => t.status === 'win').length;
+  const losses = todayClosed.filter(t => t.status === 'loss').length;
+  const inc = todayClosed.filter(t => t.status === 'incomplete').length;
+  const wr = todayClosed.length ? ((wins / todayClosed.length)*100).toFixed(1) : '0.0';
+  const netUsd = todayClosed.reduce((s,t) => s + Number(t.pnl||0), 0);
+  const netR = todayClosed.reduce((s,t) => s + Number(t.reward||0), 0);
+
+  $('#todayKpis').innerHTML = `
+    <div class="kpi pos"><span>تعداد سود روز</span><b>${wins}</b><small>معامله موفق</small></div>
+    <div class="kpi neg"><span>تعداد ضرر روز</span><b>${losses}</b><small>استاپ خورده</small></div>
+    <div class="kpi neu"><span>تعداد ناتمام روز</span><b>${inc}</b><small>سر به سر / نیمه‌تمام</small></div>
+    <div class="kpi ${Number(wr)>=50?'pos':'neu'}"><span>وین ریت روز</span><b>${wr}%</b><small>از ${todayClosed.length} معامله</small></div>
+    <div class="kpi ${netUsd>=0?'pos':'neg'}"><span>سود و ضرر به دلار</span><b class="ltr">${netUsd>=0?'+$':'-$'}${Math.abs(netUsd).toFixed(2)}</b><small>برآیند دلاری</small></div>
+    <div class="kpi ${netR>=0?'pos':'neg'}"><span>جمع ریوارد</span><b class="ltr">${netR>=0?'+':''}${netR.toFixed(2)} R</b><small>مجموع R امروز</small></div>
+  `;
+
+  renderProgressChart('#dashChartBox', dashRange);
+}
+
+function setEvalButton(button,state){
+  button.dataset.state=state;
+  button.textContent=state==='ok'?'صحیح':state==='bad'?'غلط':'—';
+  button.classList.toggle('selected-ok',state==='ok');
+  button.classList.toggle('selected-bad',state==='bad');
+}
+document.querySelectorAll('.eval-toggle').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const next=button.dataset.state===''?'ok':button.dataset.state==='ok'?'bad':'ok';
+    setEvalButton(button,next);
+  });
+});
+function readEvalButtons(prefix){
+  const ids=prefix==='close'?{str:'closeEvalStr',cycle:'closeEvalCycle',guard:'closeEvalGuard'}:{str:'jEvalStr',cycle:'jEvalCycle',guard:'jEvalGuard'};
+  return Object.fromEntries(Object.entries(ids).map(([key,id])=>[key,document.querySelector(`[data-eval="${id}"]`)?.dataset.state||'']));
+}
+function resetEvalButtons(prefix){
+  const ids=prefix==='close'?['closeEvalStr','closeEvalCycle','closeEvalGuard']:['jEvalStr','jEvalCycle','jEvalGuard'];
+  ids.forEach(id=>{const b=document.querySelector(`[data-eval="${id}"]`);if(b)setEvalButton(b,'');});
+}
+function evalsComplete(e){return !!(e.str&&e.cycle&&e.guard);}
+
+let pendingCloseTradeId = null;
+function closeTradeModal(){ $('#tradeCloseModal').classList.remove('open'); pendingCloseTradeId = null; }
+window.closeOpenTrade = function(id){
+  const trade = db.trades.find(t => t.id === id);
+  if(!trade || trade.status !== 'open') return;
+  pendingCloseTradeId = id;
+  $('#closeStatus').value = 'win';
+  const existingEval=trade.eval||{};
+  [['closeEvalStr',existingEval.str],['closeEvalCycle',existingEval.cycle],['closeEvalGuard',existingEval.guard]].forEach(([id,v])=>{const b=document.querySelector(`[data-eval="${id}"]`);if(b)setEvalButton(b,v||'');});
+  $('#closePnl').value = '';
+  $('#closeReward').value = '';
+  updateCloseOutcomeFields();
+  $('#closeReason').value = trade.reason || '';
+  $('#closeImage').value = '';
+  $('#closeImagePreview').style.display = 'none';
+  $('#closePnlLabel').textContent = 'مبلغ سود ($)';
+  $('#tradeCloseModal').classList.add('open');
+  $('#closeStatus').focus();
+};
+function updateCloseOutcomeFields(){
+  const status=$('#closeStatus').value;
+  $('#closePnlLabel').textContent=status==='win'?'مبلغ سود ($)':status==='loss'?'مبلغ ضرر ($، مقدار مثبت وارد کن)':'برآیند دلاری ($)';
+  const reward=$('#closeReward'), wrap=$('#closeRewardWrap'), isWin=status==='win';
+  wrap.style.display=isWin?'':'none';
+  reward.required=isWin;
+  reward.value=isWin?'':status==='loss'?'-1':'0';
+}
+$('#closeStatus').addEventListener('change',updateCloseOutcomeFields);
+updateCloseOutcomeFields();
+$('#cancelCloseTrade').addEventListener('click', closeTradeModal);
+$('#closeTradeModalX').addEventListener('click', closeTradeModal);
+$('#tradeCloseModal').addEventListener('click', e => { if(e.target.id === 'tradeCloseModal') closeTradeModal(); });
+$('#closeTradeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const trade = db.trades.find(t => t.id === pendingCloseTradeId);
+  if(!trade) return closeTradeModal();
+  const status = $('#closeStatus').value;
+  if(!$('#closeReason').value.trim()){ alert('هنگام بستن معامله، توضیحات نتیجه را وارد کن.'); return; }
+  const closeEval=readEvalButtons('close');
+  if(!evalsComplete(closeEval)){ alert('برای بستن معامله، وضعیت صحیح یا غلط سایکل، استراتژی و حد محافظ را هر سه مشخص کن.'); return; }
+  if(!$('#closePnl').value.trim() || (status==='win' && !$('#closeReward').value.trim())){ alert('لطفا اطلاعات لازم را پر کنید'); return; }
+  let pnl = Number($('#closePnl').value), reward = status==='loss' ? -1 : status==='incomplete' ? 0 : Number($('#closeReward').value);
+  if(status === 'win') pnl = Math.abs(pnl);
+  if(status === 'loss') pnl = -Math.abs(pnl);
+  trade.status = status;
+  trade.pnl = pnl;
+  trade.reward = reward;
+  trade.reason = $('#closeReason').value.trim();
+  trade.eval=closeEval;
+  if((trade.accountId===undefined || trade.accountId===null || trade.accountId==='') && getActiveAccount()) trade.accountId=getActiveAccount().id;
+  const file = $('#closeImage').files[0];
+  if(file){
+    try{ trade.image = await compressTradeImage(file); }
+    catch(err){ alert(err.message || 'تصویر قابل پردازش نیست.'); return; }
+  }
+  applyTradePnlToAccount(trade);
+  saveDB(); closeTradeModal(); renderAll();
+});
+
+$$('#dashChartTabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#dashChartTabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    dashRange = btn.dataset.range;
+    renderProgressChart('#dashChartBox', dashRange);
+  });
+});
+
+function renderProgressChart(selector, range, explicitFrom=null, explicitTo=null){
+  const target=$(selector); if(!target) return;
+  const tracked=(db.trades||[]).filter(t=>t.date)
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)) || Number(a.id||0)-Number(b.id||0));
+  const bounds=getPeriodBounds(range), from=explicitFrom||bounds.from, to=explicitTo||bounds.to;
+  const filtered=tracked.filter(t=>(!from||t.date>=from)&&(!to||t.date<=to));
+  if(!filtered.length){
+    target.innerHTML='<div style="min-height:250px;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mut);font-size:13px">در این بازه هنوز معامله‌ای برای نمایش روند ثبت نشده است.</div>';
+    return;
+  }
+  const bucketKey=iso=>{
+    if(range==='weekly') return iso; // each day
+    if(range==='monthly') return weekStartISO(iso);
+    const d=new Date(iso+'T12:00:00');
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+  };
+  const groups=new Map();
+  filtered.forEach(t=>{
+    const key=bucketKey(t.date);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(t);
+  });
+  let cumP=0,cumR=0;
+  const points=[{key:'start',trades:[],pnl:0,reward:0,cp:0,cr:0}];
+  [...groups.entries()].forEach(([key,trades])=>{
+    trades.forEach(t=>{cumP+=Number(t.pnl||0);cumR+=Number(t.reward||0);});
+    points.push({key,trades,pnl:trades.reduce((a,t)=>a+Number(t.pnl||0),0),reward:trades.reduce((a,t)=>a+Number(t.reward||0),0),cp:cumP,cr:cumR});
+  });
+  const W=760,H=300,L=72,R=28,T=35,B=48,plotW=W-L-R,plotH=H-T-B;
+  const green='#1fe374',blue='#ff626b';
+  const valsP=points.map(p=>p.cp),valsR=points.map(p=>p.cr);
+  const scale=vals=>{const mn=Math.min(0,...vals),mx=Math.max(0,...vals),pad=(mx-mn||1)*.14;return {min:mn-pad,max:mx+pad};};
+  const sp=scale(valsP),sr=scale(valsR);
+  const x=i=>L+(points.length<=1?plotW/2:i/(points.length-1)*plotW);
+  const y=(v,sc)=>T+plotH-(v-sc.min)/(sc.max-sc.min||1)*plotH;
+  let grid='';
+  for(let k=0;k<=4;k++){const yy=T+k*plotH/4;grid+=`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#ffffff18"/><text x="${L-9}" y="${yy+4}" fill="#91a8c2" font-size="10" text-anchor="end">${(sp.max-k*(sp.max-sp.min)/4).toFixed(0)}</text>`;}
+  const poly=(vals,sc)=>vals.map((v,i)=>`${x(i).toFixed(1)},${y(v,sc).toFixed(1)}`).join(' ');
+  const circles=points.slice(1).map((p,j)=>{
+    const i=j+1, label=p.key==='start'?'شروع':new Date(p.key+'T12:00:00').toLocaleDateString('fa-IR');
+    return `<circle class="chart-point" data-point="${i}" cx="${x(i)}" cy="${y(p.cp,sp)}" r="6" fill="${green}"><title>${label} | ${p.cp.toFixed(2)}$</title></circle><circle class="chart-point" data-point="${i}" data-series="r" cx="${x(i)}" cy="${y(p.cr,sr)}" r="5" fill="${blue}"><title>${label} | ${p.cr.toFixed(2)}R</title></circle>`;
+  }).join('');
+  const dateLabels=points.slice(1).map((p,j)=>{
+    const i=j+1;
+    if(points.length>13 && i%Math.ceil((points.length-1)/8)!==0 && i!==points.length-1) return '';
+    return `<text x="${x(i)}" y="${H-15}" fill="#93a9c2" font-size="10" text-anchor="middle">${new Date(p.key+'T12:00:00').toLocaleDateString('fa-IR',{month:'2-digit',day:'2-digit'})}</text>`;
+  }).join('');
+  const zoom=Math.max(1,Math.min(3,Number(target.dataset.zoom||1)));
+  target.innerHTML=`<div class="progress-chart-tools" aria-label="کنترل بزرگ‌نمایی نمودار">
+    <button type="button" class="btn sm" data-chart-zoom="in" title="بزرگ‌نمایی">+</button>
+    <button type="button" class="btn sm" data-chart-zoom="out" title="کوچک‌نمایی">−</button>
+    <button type="button" class="btn sm" data-chart-zoom="reset" title="اندازه پیش‌فرض">۱۰۰٪</button>
+  </div><div class="progress-chart-scroll">
+    <svg viewBox="0 0 ${W} ${H}" style="width:${W*zoom}px;min-width:100%;height:auto" role="img" aria-label="نمودار دوخطی پیشرفت معاملات">
+      ${grid}
+      <polyline fill="none" stroke="${green}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly(valsP,sp)}"/>
+      <polyline fill="none" stroke="${blue}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly(valsR,sr)}"/>
+      ${circles}${dateLabels}
+    </svg>
+    <div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:8px 0 2px;color:var(--mut);font-size:11px">
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${green};margin-left:5px"></i>سود و ضرر تجمعی (دلار)</span>
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${blue};margin-left:5px"></i>ریوارد تجمعی (R)</span>
+      <span>تعداد معاملات: ${filtered.length.toLocaleString('fa-IR')}</span>
+    </div>
+  </div></div>`;
+  target.querySelectorAll('[data-chart-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
+    const current=Math.max(1,Math.min(3,Number(target.dataset.zoom||1)));
+    target.dataset.zoom=btn.dataset.chartZoom==='in'?Math.min(3,current+0.25):btn.dataset.chartZoom==='out'?Math.max(1,current-0.25):1;
+    renderProgressChart(selector,range,explicitFrom,explicitTo);
+  }));
+  target.querySelectorAll('.chart-point').forEach(el=>el.addEventListener('click',()=>{
+    const p=points[Number(el.dataset.point)]; if(!p) return;
+    const ts=p.trades, wins=ts.filter(t=>t.status==='win').length, losses=ts.filter(t=>t.status==='loss').length, incomplete=ts.filter(t=>t.status==='incomplete').length, opens=ts.filter(t=>t.status==='open').length;
+    const rate=(wins+losses)?wins/(wins+losses)*100:0;
+    const dateText=p.key==='start'?'شروع':(range==='weekly'?'روز ':range==='monthly'?'هفته ':'ماه ')+new Date(p.key+'T12:00:00').toLocaleDateString('fa-IR');
+    const popup=document.createElement('div'); popup.className='chart-point-popup';
+    popup.innerHTML=`<div class="popup-card" role="dialog" aria-modal="true">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">جزئیات ${dateText}</h3><button class="btn sm" type="button">بستن ✕</button></div>
+      <div class="popup-grid">
+        <div class="popup-stat"><span>تاریخ</span><b style="font-size:13px">${p.key==='start'?'—':formatDualDate(p.key)}</b></div>
+        <div class="popup-stat"><span>تعداد معاملات</span><b>${ts.length}</b></div>
+        <div class="popup-stat"><span>تعداد سود</span><b style="color:var(--pos)">${wins}</b></div>
+        <div class="popup-stat"><span>تعداد ضرر</span><b style="color:var(--neg)">${losses}</b></div>
+        <div class="popup-stat"><span>تعداد ناتمام</span><b>${incomplete}</b></div>
+        <div class="popup-stat"><span>تعداد باز</span><b>${opens}</b></div>
+        <div class="popup-stat"><span>وین‌ریت</span><b>${rate.toFixed(1)}٪</b></div>
+      </div>
+      <div style="font-size:11px;color:var(--mut)">سود/ضرر تجمعی: ${p.cp.toFixed(2)}$ | ریوارد تجمعی: ${p.cr.toFixed(2)}R</div>
+    </div>`;
+    popup.addEventListener('click',e=>{if(e.target===popup)popup.remove();});
+    popup.querySelector('button').addEventListener('click',()=>popup.remove());
+    document.body.appendChild(popup);
+  }));
+}
+
+// ==================== اخبار اقتصادی Forex Factory ====================
+// داده از خروجی هفتگی تقویم Forex Factory دریافت می‌شود؛ نمایش در همین صفحه و بدون iframe خارجی است.
+// محدودیت انتشار فید رعایت می‌شود: کش محلی و فاصله‌ی حداقل ۵ دقیقه‌ای برای درخواست اجباری.
+const NEWS_FEED = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
+const NEWS_PUBLIC_FEED = 'https://calendar.faractionradar.com/public/events';
+let newsActualSource = 'تقویم عمومی Forex Factory';
+const NEWS_PROXIES = [
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+];
+const NEWS_ARCHIVE_KEY = 'news_archive_v1';
+const NEWS_CACHE_MS = 10 * 60 * 1000;
+const NEWS_MIN_REQUEST_GAP_MS = 5 * 60 * 1000;
+const IMP_MAP = {High:'high', Medium:'med', Low:'low', Holiday:'low'};
+const IMP_TXT = {high:'خیلی مهم', med:'مهم', low:'کم‌اهمیت'};
+const irDate = d => d.toLocaleDateString('en-CA', {timeZone:'Asia/Tehran'});
+const irTime = d => d.toLocaleTimeString('en-GB', {timeZone:'Asia/Tehran', hour:'2-digit', minute:'2-digit'});
+const escapeNewsHTML = value => String(value ?? '--').replace(/[&<>"']/g, ch => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+}[ch]));
+const newsFieldText = (...values) => { for(const value of values){ if(value===undefined || value===null || value==='') continue; if(typeof value==='object'){ const nested=value.value ?? value.text ?? value.formatted ?? value.formatted_value ?? value.formattedValue ?? value.displayValue ?? value.display_value ?? value.raw ?? value.result ?? value.amount ?? value.actual; if(nested!==undefined && nested!==null && nested!=='') return newsFieldText(nested); continue; } const text=String(value).trim(); if(text) return text; } return '--'; };
+let newsCache = {events:null, at:0, stale:false, rateLimited:false};
+let newsReq = 0;
+
+async function fetchFeed(){
+  newsActualSource='تقویم عمومی Forex Factory';
+  const sourceUrls = [NEWS_FEED, NEWS_PUBLIC_FEED];
+  const attempts = [NEWS_FEED, ...NEWS_PROXIES.map(proxy => proxy(NEWS_FEED)), NEWS_PUBLIC_FEED, ...NEWS_PROXIES.map(proxy => proxy(NEWS_PUBLIC_FEED))];
+  let lastError = null;
+  for(const url of attempts){
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try{
+      const response = await fetch(url, {signal:ctrl.signal, cache:'no-store', headers:{'Accept':'application/json'}});
+      if(!response.ok) throw new Error('HTTP ' + response.status);
+      const payload = await response.json();
+      const rawEvents = Array.isArray(payload) ? payload : (Array.isArray(payload.events) ? payload.events : Array.isArray(payload.data) ? payload.data : []);
+      if(!rawEvents.length) throw new Error('Empty calendar response');      const normalized = rawEvents.map(event => {
+        const rawDate = event.date || event.datetime || event.release_at_utc || event.timestamp || event.time;
+        const dt = typeof rawDate === 'number' ? new Date(rawDate > 1e12 ? rawDate : rawDate * 1000) : new Date(rawDate);
+        const currency = String(event.country || event.currency || event.cur || event.currency_code || '').toUpperCase();
+        const impactRaw = String(event.impact || event.importance || event.impact_name || 'Low').toLowerCase();
+        const impact = impactRaw.includes('high') || impactRaw.includes('red') ? 'High' : impactRaw.includes('med') || impactRaw.includes('orange') ? 'Medium' : impactRaw.includes('holiday') ? 'Holiday' : 'Low';
+        return {
+          date: isNaN(dt) ? '' : dt.toISOString(), country:currency, impact,
+          eventId:String(event.id || event.eventId || event.event_id || ''),
+          title:String(event.title || event.name || event.event || event.headline || ''),
+          actual:newsFieldText(event.actual, event.Actual, event.actual_value, event.ActualValue, event.actualValue, event.actualResult, event.actual_result, event.actualFormatted, event.actual_formatted, event.actual_value_formatted, event.result, event.result_value, event.resultValue),
+          forecast:newsFieldText(event.forecast, event.forecast_value, event.forecastValue, event.consensus),
+          previous:newsFieldText(event.previous, event.previous_value, event.previousValue, event.prev, event.prior)
+        };
+      }).filter(event => event.date && event.country && event.title);
+      if(!normalized.length) throw new Error('Unrecognized calendar format');
+      return normalized;
+    }catch(error){ lastError = error; }
+    finally{ clearTimeout(timer); }
+  }
+  throw lastError || new Error('Economic calendar sources unavailable');
+}
+
+
+// فید هفتگی عمومی Forex Factory مقدار Actual منتشرشده را برنمی‌گرداند؛
+// در این مرحله مقدار واقعی از جدول تقویم خود Forex Factory خوانده می‌شود.
+const NEWS_FF_CALENDAR_PAGE = 'https://www.forexfactory.com/calendar?week=this';
+const NEWS_ACTUAL_REFRESH_MS = 10 * 60 * 1000;
+let newsActualRefreshAt = 0;
+let newsActualRefreshPromise = null;
+
+function normalizeFFKey(value){
+  return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+}
+function parseFFActualRows(markup){
+  const source=String(markup||'');
+  const parseHTML = html => {
+    const doc = new DOMParser().parseFromString(html,'text/html');
+    const nodes = [...doc.querySelectorAll('tr.calendar__row, tr[data-event-id], tr[class*="calendar__row"]')];
+    return nodes.map(row => {
+      const pick = selectors => selectors.map(selector=>row.querySelector(selector)).find(Boolean) || null;
+      const currencyCell = pick(['td.calendar__currency','.calendar__currency','[class*="calendar__currency"]']);
+      const eventCell = pick(['.calendar__event-title','td.calendar__event','.calendar__event','[class*="calendar__event-title"]']);
+      const actualCell = pick(['td.calendar__actual','.calendar__actual','[class*="calendar__actual"]']);
+      const eventLink = eventCell?.querySelector('a');
+      const currency = (currencyCell?.textContent||'').replace(/\s+/g,' ').trim().toUpperCase();
+      const title = (eventLink?.textContent || eventCell?.textContent || '').replace(/\s+/g,' ').trim();
+      let actual = (actualCell?.querySelector('.calendar__actual span, span, button')?.textContent || actualCell?.textContent || '').replace(/\s+/g,' ').trim();
+      actual = actual.replace(/^actual\s*/i,'').trim();
+      if(/^(-|—|–|n\/a|)$/i.test(actual)) actual = '';
+      return {currency,title,actual,eventId:row.getAttribute('data-event-id')||'',dateText:(row.querySelector('.calendar__date')?.textContent||'').trim()};
+    }).filter(row => row.currency && row.title);
+  };
+  let rows=parseHTML(source);
+  if(rows.length) return rows;
+  const decoded=source.replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/&amp;/gi,'&');
+  if(decoded!==source){ rows=parseHTML(decoded); if(rows.length) return rows; }
+
+  // Jina Reader can return a text/Markdown rendering instead of source HTML.
+  // Parse row-shaped Markdown while keeping blank Actual fields in their original position.
+  const text=source.replace(/\r/g,'');
+  const textRows=[];
+  for(const line of text.split('\n')){
+    if(!line.includes('|')) continue;
+    const cells=line.split('|').map(x=>x.replace(/`/g,'').replace(/\*\*/g,'').trim());
+    if(cells.length<7) continue;
+    const clean=cells.map(x=>x.replace(/<[^>]*>/g,'').trim());
+    const currencyIndex=clean.findIndex(x=>/^(USD|EUR|GBP|JPY|AUD|CAD|CHF|NZD|CNY|ALL)$/i.test(x));
+    if(currencyIndex<0) continue;
+    const currency=clean[currencyIndex].toUpperCase();
+    const tail=clean.slice(currencyIndex+1);
+    // Typical calendar columns after currency: impact, event, actual, forecast, previous.
+    const eventIndex=tail.findIndex(x=>x && !/^(high|medium|low|holiday|red|orange|yellow|)$/i.test(x));
+    if(eventIndex<0) continue;
+    const title=tail[eventIndex].replace(/\s+/g,' ').trim();
+    const actual=(tail[eventIndex+1]||'').trim();
+    if(!title || /^(event|title|actual)$/i.test(title)) continue;
+    textRows.push({currency,title,actual:/^(—|-|–|n\/a)$/i.test(actual)?'':actual,eventId:'',dateText:''});
+  }
+  return textRows;
+}
+async function fetchFFActualRows(){
+  let lastError = null;
+  const jinaUrl = 'https://r.jina.ai/' + NEWS_FF_CALENDAR_PAGE;
+  const attempts = [
+    {url:jinaUrl,headers:{'Accept':'text/html','X-Return-Format':'html'}},
+    {url:'https://r.jina.ai/http://www.forexfactory.com/calendar?week=this',headers:{'Accept':'text/plain'}},
+    {url:NEWS_FF_CALENDAR_PAGE,headers:{'Accept':'text/html,application/xhtml+xml'}},
+    ...NEWS_PROXIES.map(proxy=>({url:proxy(NEWS_FF_CALENDAR_PAGE),headers:{'Accept':'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8'}}))
+  ];
+  for(const attempt of attempts){
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),8000);
+    try{
+      const response = await fetch(attempt.url,{
+        signal:controller.signal,
+        cache:'no-store',
+        headers:attempt.headers
+      });
+      if(!response.ok) throw new Error('HTTP '+response.status);
+      const markup = await response.text();
+      const rows = parseFFActualRows(markup);
+      if(rows.length) return rows;
+      throw new Error('Forex Factory calendar rows were not found');
+    }catch(error){ lastError=error; }
+    finally{ clearTimeout(timeout); }
+  }
+  throw lastError || new Error('Actual source unavailable');
+}
+function scheduleActualRefresh(events){
+  const now = Date.now();
+  const needsActual=(events||[]).some(event=>event.dt instanceof Date && !isNaN(event.dt) && event.dt.getTime()<now-2*60*1000 && (!event.actual || ['--','—','-'].includes(String(event.actual).trim())));
+  if(!needsActual){newsCache.actualsState='ready';return;}
+  if(newsActualRefreshPromise || now-newsActualRefreshAt<NEWS_ACTUAL_REFRESH_MS || !events?.length) return;
+  newsActualRefreshAt = now;
+  newsCache.actualsState = 'loading';
+  newsActualRefreshPromise = (async()=>{
+    const rows = await fetchFFActualRows();
+    const {start,end} = (()=>{
+      const start = new Date();
+      start.setHours(0,0,0,0);
+      start.setDate(start.getDate()-start.getDay());
+      const end = new Date(start);
+      end.setDate(end.getDate()+7);
+      return {start,end};
+    })();
+    const thisWeekEvents = events.filter(event=>event.dt instanceof Date && !isNaN(event.dt) && event.dt>=start && event.dt<end)
+      .slice().sort((a,b)=>a.dt-b.dt);
+    const groupedRows = new Map();
+    const byEventId = new Map();
+    rows.forEach(row=>{
+      const key = row.currency+'|'+normalizeFFKey(row.title);
+      if(!groupedRows.has(key)) groupedRows.set(key,[]);
+      groupedRows.get(key).push(String(row.actual||'').trim());
+      if(row.eventId) byEventId.set(String(row.eventId),String(row.actual||'').trim());
+    });
+    const seen = new Map();
+    const archive = readArchive();
+    let changed = false;
+    thisWeekEvents.forEach(event=>{
+      const groupKey = String(event.cur||'').toUpperCase()+'|'+normalizeFFKey(event.title);
+      const index = seen.get(groupKey)||0;
+      seen.set(groupKey,index+1);
+      const actualList = groupedRows.get(groupKey)||[];
+      const actual = String((event.eventId && byEventId.has(String(event.eventId)) ? byEventId.get(String(event.eventId)) : actualList[index])||'').trim();
+      if(!actual || actual==='--' || actual==='—' || actual==='-') return;
+      const archiveKey = [event.dt.toISOString(),event.cur,event.title].join('|');
+      const saved = archive.items[archiveKey];
+      if(saved && saved.actual!==actual){
+        saved.actual=actual;
+        changed=true;
+      }
+      event.actual=actual;
+    });
+    if(changed){
+      archive.at = Math.max(Number(archive.at)||0,Date.now());
+      writeArchive(archive);
+      newsCache.events = archiveToEvents(archive);
+    }
+    newsCache.actualsState = 'ready';
+  })().catch(()=>{
+    newsCache.actualsState = 'unavailable';
+  }).finally(()=>{
+    newsActualRefreshPromise = null;
+    if($('#sec-news')?.classList.contains('active')){
+      renderNews($('#newsDateInput')?.value || todayISO());
+    }
+  });
+}
+
+function readArchive(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(NEWS_ARCHIVE_KEY));
+    return saved && saved.items ? saved : {at:0, items:{}};
+  }catch(error){
+    return {at:0, items:{}};
+  }
+}
+function writeArchive(archive){
+  try{
+    const keys = Object.keys(archive.items);
+    if(keys.length > 2500){
+      keys.sort((a,b) => String(archive.items[a].date).localeCompare(String(archive.items[b].date)))
+        .slice(0, keys.length - 2500)
+        .forEach(key => delete archive.items[key]);
+    }
+    localStorage.setItem(NEWS_ARCHIVE_KEY, JSON.stringify(archive));
+  }catch(error){
+    // در صورت پر بودن فضای ذخیره‌سازی، نمایش داده‌های همین نشست ادامه پیدا می‌کند.
+  }
+}
+function archiveToEvents(archive){
+  return Object.values(archive.items).map(event => ({
+    dt: new Date(event.date),
+    cur: String(event.country || '').toUpperCase(),
+    eventId:String(event.eventId||''),
+    imp: IMP_MAP[event.impact] || 'low',
+    title: event.title || '',
+    actual: newsFieldText(event.actual),
+    forecast: newsFieldText(event.forecast),
+    prev: newsFieldText(event.previous)
+  })).filter(event => !isNaN(event.dt) && event.cur && event.title)
+    .sort((a,b) => a.dt - b.dt);
+}
+
+async function loadNews(forceRefresh=false, bypassMinGap=false){
+  const archive = readArchive();
+  const now = Date.now();
+  const archivedEvents = archiveToEvents(archive);
+
+  if(!forceRefresh && newsCache.events && now - newsCache.at < NEWS_CACHE_MS){
+    scheduleActualRefresh(newsCache.events);
+    return newsCache.events;
+  }
+  if(!forceRefresh && !newsCache.events && archive.at && now - archive.at < NEWS_CACHE_MS){
+    newsCache = {events:archivedEvents, at:archive.at, stale:false, rateLimited:false, actualSource:newsActualSource};
+    scheduleActualRefresh(newsCache.events);
+    return newsCache.events;
+  }
+
+  // درخواست دستی پیاپی به منبع ارسال نمی‌شود تا محدودیت فید نقض نشود.
+  if(forceRefresh && !bypassMinGap && archive.at && now - archive.at < NEWS_MIN_REQUEST_GAP_MS){
+    newsCache = {
+      events: newsCache.events || archivedEvents,
+      at: archive.at,
+      stale: !!newsCache.stale,
+      rateLimited: true
+    };
+    if(newsCache.events.length) return newsCache.events;
+  }
+
+  try{
+    const raw = await fetchFeed();
+    raw.forEach(event => {
+      const key = [event.date, event.country, event.title].join('|');
+      const old = archive.items[key];
+      // A weekly fast feed often omits Actual. Never erase a previously scraped release.
+      if(old && (!event.actual || event.actual==='--') && old.actual && old.actual!=='--') event.actual=old.actual;
+      archive.items[key] = {...old, ...event};
+    });
+    archive.at = Date.now();
+    writeArchive(archive);
+    newsCache = {
+      events: archiveToEvents(archive),
+      at: archive.at,
+      stale:false,
+      rateLimited:false,
+      actualSource:newsActualSource,
+      actualsState:newsActualSource==='ForexFactory Scraper API'?'ready':'pending'
+    };
+    scheduleActualRefresh(newsCache.events);
+  }catch(error){
+    const cached = archivedEvents.length ? archivedEvents : (newsCache.events || []);
+    if(!cached.length) throw error;
+    newsCache = {
+      events:cached,
+      at:archive.at || newsCache.at || now,
+      stale:true,
+      rateLimited:false,
+      actualSource:newsActualSource,
+      actualsState:'pending'
+    };
+    scheduleActualRefresh(newsCache.events);
+  }
+  return newsCache.events;
+}
+
+async function renderNews(dateStr, forceRefresh=false, bypassMinGap=false){
+  const dateInput = $('#newsDateInput');
+  if(!dateStr) dateStr = todayISO();
+  dateInput.value = dateStr;
+  const my = ++newsReq;
+  const body = $('#newsTableBody');
+  const message = text => {
+    body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--mut);padding:18px">${escapeNewsHTML(text)}</td></tr>`;
+  };
+
+  let events;
+  try{
+    events = await loadNews(forceRefresh,bypassMinGap);
+  }catch(error){
+    if(my !== newsReq) return;
+    message('دریافت تقویم اقتصادی از منابع آنلاین ناموفق بود. اتصال اینترنت، دسترسی به منبع یا محدودیت شبکه را بررسی کن و دوباره بروزرسانی را بزن.');
+    $('#newsStatus').textContent = 'دریافت ناموفق';
+    return;
+  }
+  if(my !== newsReq) return;
+
+  const currency = $('#newsCurrencyFilter').value || 'ALL';
+  // خبرهای قرمز و نارنجی نمایش داده می‌شوند؛ از خبرهای سفید فقط Bank Holiday نمایش داده می‌شود.
+  const matchingDayEvents = events.filter(event =>
+    irDate(event.dt) === dateStr &&
+    (currency === 'ALL' || event.cur === currency)
+  );
+  const dayEvents = matchingDayEvents.filter(event =>
+    event.imp !== 'low' || /bank\s*holiday/i.test(event.title)
+  ).map(event => /bank\s*holiday/i.test(event.title) ? {...event, imp:'low'} : event);
+  const updateTime = newsCache.at
+    ? new Date(newsCache.at).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'})
+    : '---';
+  const actualSourceLabel=newsCache.actualSource==='ForexFactory Scraper API'?'Actual: سرویس استخراج تقویم Forex Factory':'Actual: تقویم Forex Factory';
+  const statusParts = [`${dayEvents.length} رویداد`, `آخرین دریافت: ${updateTime}`, actualSourceLabel];
+  if(newsCache.stale) statusParts.push('نمایش آرشیو ذخیره‌شده؛ دریافت تازه ناموفق بود');
+  if(newsCache.rateLimited) statusParts.push('برای رعایت محدودیت منبع، دریافت تازه فعلاً انجام نشد');
+  if(newsCache.actualsState==='unavailable') statusParts.push('دریافت تکمیلی Actual ناموفق بود؛ مقدار منتشرنشده یا ناموجود خالی می‌ماند');
+  $('#newsStatus').textContent = statusParts.join(' | ');
+
+  if(!dayEvents.length){
+    const allDay = events.filter(event => irDate(event.dt) === dateStr);
+    if(matchingDayEvents.length && currency !== 'ALL' && !allDay.some(event => event.imp !== 'low' || /bank\s*holiday/i.test(event.title))){
+      message(`برای ${currency} در این تاریخ خبر قرمز/نارنجی یا Bank Holiday ثبت نشده است؛ از فیلتر «همه ارزها» استفاده کن.`);
+    }else if(!events.length){
+      message('فید تقویم در حال حاضر رویدادی برنگردانده است.');
+    }else{
+      const first = irDate(events[0].dt);
+      const last = irDate(events[events.length-1].dt);
+      message(dateStr < first || dateStr > last
+        ? 'داده‌ی این تاریخ در فید هفتگی فعلی موجود نیست. رویدادهای دریافتی در مرورگر ذخیره می‌شوند.'
+        : 'برای این روز خبر قرمز/نارنجی یا Bank Holiday در تقویم ثبت نشده است.');
+    }
+    return;
+  }
+
+  const dualDate = formatDualDate(dateStr);
+  body.innerHTML = dayEvents.map(event => `
+    <tr>
+      <td style="font-size:12px;color:#8cc2ff">${escapeNewsHTML(dualDate)}</td>
+      <td class="ltr">${escapeNewsHTML(irTime(event.dt))}</td>
+      <td><b>${escapeNewsHTML(event.cur)}</b></td>
+      <td><span class="imp ${event.imp}"></span> <span class="imp-txt ${event.imp}">${IMP_TXT[event.imp]}</span></td>
+      <td>${escapeNewsHTML(event.title)}</td>
+      <td class="ltr"><b>${escapeNewsHTML(event.actual)}</b></td>
+      <td class="ltr">${escapeNewsHTML(event.forecast)}</td>
+      <td class="ltr" style="color:var(--mut)">${escapeNewsHTML(event.prev)}</td>
+    </tr>
+  `).join('');
+}
+
+// به‌روزرسانی نرم هر ۵ دقیقه؛ کش ۱۰ دقیقه‌ای از درخواست اضافه جلوگیری می‌کند.
+setInterval(() => {
+  if($('#sec-news').classList.contains('active')){
+    renderNews($('#newsDateInput').value || todayISO());
+  }
+}, 5 * 60 * 1000);
+
+function shiftNewsDate(days){
+  const current = new Date(($('#newsDateInput').value || todayISO()) + 'T12:00:00');
+  current.setDate(current.getDate() + days);
+  renderNews(current.toISOString().slice(0,10));
+}
+$('#newsPrevDay').addEventListener('click', () => shiftNewsDate(-1));
+$('#newsNextDay').addEventListener('click', () => shiftNewsDate(1));
+$('#newsTodayBtn').addEventListener('click', () => renderNews(todayISO()));
+$('#newsDateInput').addEventListener('change', event => renderNews(event.target.value));
+$('#newsCurrencyFilter').addEventListener('change', () => renderNews($('#newsDateInput').value || todayISO()));
+$('#refreshNewsBtn').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'در حال بروزرسانی…';
+  try{
+    await renderNews($('#newsDateInput').value || todayISO(), true);
+  }finally{
+    button.disabled = false;
+    button.textContent = '↻ بروزرسانی اخبار';
+  }
+});
+
+// ==================== ژورنال معاملاتی و بایگانی ====================
+let archMode = 'daily';
+const CYCLE_OPTIONS = ['اسپایک','کانال','تریدینگ رنج','بدون سایکل'];
+function updateJournalStrategyOptions(){
+  const pair=$('#jSym').value, oldCycle=$('#jCycle').value;
+  const cycles=[...new Set(db.strategies.filter(s=>s.pair===pair).map(s=>s.cycle))];
+  $('#jCycle').innerHTML='<option value="">— انتخاب سایکل —</option>'+cycles.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(cycles.includes(oldCycle)) $('#jCycle').value=oldCycle;
+  const cycle=$('#jCycle').value;
+  const list=db.strategies.filter(s=>s.pair===pair && (!cycle || s.cycle===cycle));
+  const oldStr=$('#jStr').value;
+  $('#jStr').innerHTML='<option value="">— انتخاب استراتژی —</option>'+list.map(st=>`<option value="${st.code}">${st.code} - ${st.title}</option>`).join('');
+  if(list.some(st=>st.code===oldStr)) $('#jStr').value=oldStr;
+  updateJournalGuard();
+}
+function updateJournalGuard(){
+  const st=db.strategies.find(s=>s.pair===$('#jSym').value && s.code===$('#jStr').value && s.cycle===$('#jCycle').value);
+  $('#jGuard').innerHTML=st?`<option value="${st.guardCode} - ${st.guardTitle}">${st.guardCode} - ${st.guardTitle}</option>`:'<option value="">— ابتدا استراتژی را انتخاب کن —</option>';
+}
+function renderJournalSection(){
+  updateJournalStrategyOptions();
+  const psychOptions = [...new Set([...(db.psy || []).map(x => x.state), ...db.trades.map(t => t.mind).filter(Boolean)])];
+  fillSelect('jMind', psychOptions.map(c => [c,c]), true);
+  fillSelect('jMoney', [['حجم زیاد','حجم زیاد'],['حجم کم','حجم کم'],['ریسک زیاد','ریسک زیاد'],['ریسک کم','ریسک کم'],['رعایت شد','رعایت شد']], true);
+}
+$('#jSym').addEventListener('change',updateJournalStrategyOptions);
+$('#jCycle').addEventListener('change',updateJournalStrategyOptions);
+$('#jStr').addEventListener('change',updateJournalGuard);
+function updateJournalReasonRequirement(){
+  const isOpen=$('#jStatus').value==='open';
+  $('#jOutcomeWrap').style.display=isOpen?'none':'';
+  $('#jPnlWrap').style.display=isOpen?'none':'';
+  $('#jReasonWrap').style.display=isOpen?'none':'';
+  $('#jReason').required=!isOpen;
+  $('#jPnl').required=!isOpen;
+  if(isOpen){
+    $('#jReason').value=''; $('#jPnl').value=''; $('#jReward').value='';
+    $('#jRewardWrap').style.display='none';
+  }else updateJournalOutcomeFields();
+}
+function updateJournalOutcomeFields(){
+  const status=$('#jOutcome').value, isWin=status==='win';
+  $('#jRewardWrap').style.display=isWin?'':'none';
+  $('#jReward').required=isWin;
+  if(status==='loss') $('#jReward').value='-1';
+  else if(status==='incomplete') $('#jReward').value='0';
+  else if(!$('#jReward').value || Number($('#jReward').value)<=0) $('#jReward').value='';
+}
+$('#jStatus').addEventListener('change',updateJournalReasonRequirement);
+$('#jOutcome').addEventListener('change',updateJournalOutcomeFields);
+updateJournalReasonRequirement();
+
+function safeRuleText(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function getRuleViolationCatalog(){
+  return [
+    ...(db.rules||[]).map(r=>({type:'trading',id:String(r.id),code:r.code||'',title:r.title||'قانون معاملاتی',text:r.text||''})),
+    ...(db.psyRules||[]).map(r=>({type:'psychological',id:String(r.id),code:r.code||'',title:r.title||'قانون روانی',text:r.text||''}))
+  ];
+}
+function normalizeRuleText(value){
+  return String(value??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u065F]/g,'').replace(/\s+/g,' ').trim();
+}
+function autoDetectRuleViolations(trade){
+  // عنوان قانون مبنای بررسی است؛ شرح قانون در تشخیص دخالت داده نمی‌شود.
+  const titleOf=r=>normalizeRuleText(r.title||'');
+  const mind=normalizeRuleText(trade.mind||'');
+  const money=normalizeRuleText(trade.money||'');
+  const side=normalizeRuleText(trade.side==='Buy'?'خرید':trade.side==='Sell'?'فروش':trade.side||'');
+  const status=normalizeRuleText(trade.status||'');
+  const evals=trade.eval||{};
+  const fields=[
+    {name:'mind',value:mind,aliases:['حالت روانی','روانی','احساس','ذهن']},
+    {name:'money',value:money,aliases:['مدیریت سرمایه','مدیریت ریسک','ریسک','حجم','لات']},
+    {name:'side',value:side,aliases:['جهت معامله','جهت','خرید','فروش','buy','sell']},
+    {name:'cycle',value:normalizeRuleText(trade.cycle||''),aliases:['سایکل','چرخه']},
+    {name:'strategy',value:normalizeRuleText(trade.strCode||''),aliases:['استراتژی معاملاتی','استراتژی']},
+    {name:'guard',value:normalizeRuleText(trade.guard||''),aliases:['حد محافظ','محافظ','حد ضرر','استاپ']},
+    {name:'status',value:status,aliases:['وضعیت معامله','معامله باز','معامله بسته']}
+  ];
+  const negWords=['نباید','نکن','نکنید','ممنوع','عدم','اجتناب','پرهیز','بدون','هرگز','نرو'];
+  const positiveWords=['فقط','حتما','حتماً','باید','تنها'];
+  const all=[...(db.rules||[]).map(r=>({...r,type:'trading'})),...(db.psyRules||[]).map(r=>({...r,type:'psychological'}))];
+  const violations=[];
+  for(const r of all){
+    const title=titleOf(r); if(!title) continue;
+    let violated=false;
+    const field= r.type==='psychological' ? fields[0] : fields.find(f=>f.aliases.some(a=>title.includes(normalizeRuleText(a))));
+    if(field && field.value){
+      const containsValue=title.includes(field.value);
+      const hasNegation=negWords.some(w=>title.includes(w));
+      const hasPositive=positiveWords.some(w=>title.includes(w));
+      if(containsValue && hasNegation) violated=true;
+      // قانون‌های مثبت مثل «فقط با آرامش معامله کن» وقتی مقدار ثبت‌شده با عنوان نمی‌خواند اخطار می‌گیرند.
+      if(field.name==='mind' && hasPositive){
+        const targets=['آرامش','تمرکز','صبر','انضباط','خونسردی','بدون ترس'];
+        const target=targets.find(t=>title.includes(t));
+        if(target && !field.value.includes(target)) violated=true;
+      }
+      if(field.name==='money' && containsValue && hasNegation) violated=true;
+    }
+    // اگر عنوان خودِ یک حالت یا رفتار ممنوع را نام برده باشد، همان مقدار ثبت‌شده را تطبیق می‌دهیم.
+    if(!violated && r.type==='psychological' && mind){
+      const known=[mind, ...(db.psy||[]).map(x=>normalizeRuleText(x.state||''))].filter(Boolean);
+      if(known.some(v=>title.includes(v)) && negWords.some(w=>title.includes(w))) violated=true;
+    }
+    if(violated) violations.push({type:r.type,id:String(r.id),code:r.code||'',title:r.title||'قانون ثبت‌شده'});
+  }
+  return violations;
+}
+function formatTradeViolations(trade){
+  const rows=Array.isArray(trade.ruleViolations)?trade.ruleViolations:[];
+  if(!rows.length) return '<span style="color:var(--pos)">رعایت شد</span>';
+  return rows.map(r=>`<span class="violation-tag">${r.type==='psychological'?'روانی':'معاملاتی'}: ${safeRuleText(r.title||r.text||'قانون نقض‌شده')}</span>`).join('<br>');
+}
+
+function renderArchiveSection(){
+  const bar = $('#archiveCreatorBar'), formBox = $('#archiveFormInputs');
+  if(archMode === 'daily'){
+    bar.style.display = 'none';
+    const sorted = [...db.trades].sort((a,b) => String(b.createdAt||'').localeCompare(String(a.createdAt||'')) || Number(b.id||0)-Number(a.id||0));
+    sorted.forEach(t=>{if(!t.tradeCode)t.tradeCode=nextAutoCode('TR',db.trades,'tradeCode');});
+    $('#archiveContent').innerHTML = `
+      <div class="tbl-wrap"><table><thead><tr>
+        <th></th><th>کد معامله</th><th>تاریخ (شمسی | میلادی)</th><th>ارز</th><th>جهت</th><th>استراتژی و ارزیابی</th><th>سایکل و ارزیابی</th><th>حد محافظ و ارزیابی</th><th>وضعیت</th>
+        <th class="ltr">لات</th><th class="ltr">سود/ضرر ($)</th><th class="ltr">ریوارد (R)</th><th>توضیحات</th><th>رعایت قوانین</th><th>تصویر</th><th>حذف</th>
+      </tr></thead><tbody>
+      ${sorted.map(t => `
+        <tr><td><span class="archive-status-dot ${t.status==='win'?'dot-win':t.status==='loss'?'dot-loss':'dot-incomplete'}"></span></td><td><span class="tag open">${safeRuleText(t.tradeCode||'—')}</span></td><td>${formatDualDate(t.date)}</td><td><b>${t.sym}</b></td><td class="${t.side==='Buy'?'pos':'neg'}">${t.side}</td>
+        <td>${evControl(t,'str','استراتژی')}</td><td>${evControl(t,'cycle','سایکل')}</td><td>${evControl(t,'guard','حد محافظ')}</td>
+        <td><span class="tag ${t.status==='win'?'open':t.status==='loss'?'closed':t.status==='open'?'open':'pend'}">${t.status==='open'?'باز':t.status==='win'?'سود':t.status==='loss'?'ضرر':'ناتمام'}</span></td>
+        <td class="ltr">${Number(t.lot||0).toFixed(2)}</td><td class="ltr ${Number(t.pnl||0)>=0?'pos':'neg'}">${Number(t.pnl||0).toFixed(2)}$</td>
+        <td class="ltr ${Number(t.reward||0)>=0?'pos':'neg'}">${Number(t.reward||0).toFixed(2)}R</td><td style="min-width:150px;white-space:normal">${t.reason || '—'}</td><td style="min-width:190px;white-space:normal">${formatTradeViolations(t)}</td>
+        <td>${t.image ? `<a href="${t.image}" target="_blank" rel="noopener"><img class="trade-thumb" src="${t.image}" alt="تصویر معامله"></a>` : '—'}</td>
+        <td><button class="btn sm d" onclick="deleteTrade(${t.id})">✕</button></td></tr>
+      `).join('') || '<tr><td colspan="16" style="text-align:center;color:var(--mut)">هنوز معامله‌ای در ژورنال ثبت نشده است</td></tr>'}
+      </tbody></table></div>`;
+  } else if(archMode === 'weekly'){
+    bar.style.display = 'block';
+    formBox.innerHTML = `<div class="fg"><label>نام هفته جدید</label><input type="text" id="newWeekName"></div>
+      <div class="fg"><label>تاریخ شروع هفته (شمسی یا میلادی)</label><input type="text" id="newWeekStart" value="${todayISO()}"></div>
+      <div class="fg"><button class="btn p" onclick="addCustomWeek()">+ ثبت هفته جدید</button></div>`;
+    $('#archiveContent').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>نام هفته</th><th>تاریخ شروع</th><th>تعداد معاملات</th><th>سود / ضرر ($)</th><th>جمع ریوارد (R)</th><th>تعداد ناتمام</th></tr></thead><tbody>
+      ${db.customWeeks.map(w => { const start = new Date(w.startDate+'T00:00:00'); const end = new Date(start.getTime()+7*86400000); const list = db.trades.filter(t => { const d = new Date(t.date+'T12:00:00'); return d>=start && d<end; }); const usd=list.reduce((a,t)=>a+Number(t.pnl||0),0), r=list.reduce((a,t)=>a+Number(t.reward||0),0), inc=list.filter(t=>t.status==='incomplete').length; return `<tr><td><b>${w.name}</b></td><td>${formatDualDate(w.startDate)}</td><td>${list.length}</td><td class="ltr ${usd>=0?'pos':'neg'}">${usd.toFixed(2)}$</td><td class="ltr">${r.toFixed(2)}R</td><td class="warn">${inc}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  } else {
+    bar.style.display = 'block';
+    formBox.innerHTML = `<div class="fg"><label>نام ماه جدید</label><input type="text" id="newMonthName"></div>
+      <div class="fg"><label>تاریخ شروع ماه (شمسی یا میلادی)</label><input type="text" id="newMonthStart" value="${todayISO()}"></div>
+      <div class="fg"><button class="btn p" onclick="addCustomMonth()">+ ثبت ماه جدید</button></div>`;
+    $('#archiveContent').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>نام ماه</th><th>تاریخ شروع</th><th>تعداد معاملات</th><th>سود / ضرر ($)</th><th>جمع ریوارد (R)</th><th>تعداد ناتمام</th></tr></thead><tbody>
+      ${db.customMonths.map(m => { const start = new Date(m.startDate+'T00:00:00'); const end = new Date(start.getFullYear(),start.getMonth()+1,1); const list=db.trades.filter(t=>{const d=new Date(t.date+'T12:00:00');return d>=start&&d<end;}); const usd=list.reduce((a,t)=>a+Number(t.pnl||0),0), r=list.reduce((a,t)=>a+Number(t.reward||0),0), inc=list.filter(t=>t.status==='incomplete').length; return `<tr><td><b>${m.name}</b></td><td>${formatDualDate(m.startDate)}</td><td>${list.length}</td><td class="ltr ${usd>=0?'pos':'neg'}">${usd.toFixed(2)}$</td><td class="ltr">${r.toFixed(2)}R</td><td class="warn">${inc}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  }
+}
+
+function renderRulesSection(){
+  const rules = db.rules || [];
+  $('#rulesBody').innerHTML = rules.length ? rules.map(rule => `<tr><td><span class="tag open">${rule.code || '—'}</span></td><td><b>${rule.title}</b></td><td style="white-space:normal;min-width:260px">${rule.text}</td><td><button class="btn sm d" onclick="deleteRule(${rule.id})">✕</button></td></tr>`).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--mut)">هنوز قانونی ثبت نشده است.</td></tr>';
+}
+$('#addRuleBtn').addEventListener('click', () => {
+  const title = $('#ruleTitle').value.trim(), text = $('#ruleText').value.trim();
+  if(!title || !text){ alert('عنوان و شرح قانون را وارد کن.'); return; }
+  db.rules = db.rules || []; db.rules.push({id:Date.now(),code:nextAutoCode('R',db.rules,'code'),title,text});
+  $('#ruleTitle').value=''; $('#ruleText').value=''; saveDB(); renderRulesSection();
+});
+window.deleteRule = function(id){ db.rules=(db.rules||[]).filter(rule=>rule.id!==id); saveDB(); renderRulesSection(); };
+
+window.addCustomWeek = function(){
+  const name = $('#newWeekName').value.trim();
+  const iso = parseSmartDateInput($('#newWeekStart').value);
+  if(!name || !iso){ alert('لطفاً نام هفته و تاریخ معتبر (مثلاً 1405/09/18 یا 2026-12-09) وارد کنید.'); return; }
+  db.customWeeks.unshift({id:Date.now(), name, startDate:iso});
+  saveDB();
+  renderArchiveSection();
+};
+window.addCustomMonth = function(){
+  const name = $('#newMonthName').value.trim();
+  const iso = parseSmartDateInput($('#newMonthStart').value);
+  if(!name || !iso){ alert('لطفاً نام ماه و تاریخ معتبر (مثلاً 1405/10/01 یا 2026-12-22) وارد کنید.'); return; }
+  db.customMonths.unshift({id:Date.now(), name, startDate:iso});
+  saveDB();
+  renderArchiveSection();
+};
+window.deleteTrade = function(id){
+  const trade=db.trades.find(t=>t.id===id);
+  if(trade) reverseTradePnlFromAccount(trade);
+  db.trades = db.trades.filter(t => t.id !== id);
+  saveDB();
+  renderAll();
+};
+
+const MINDSETS = ['آرام و متمرکز','مطمئن','هیجان‌زده','ترس (FOMO / ترس از ضرر)','طمع','انتقام‌جویی','خسته / بی‌حوصله','مردد'];
+const TECH_MISTAKES = ['بدون اشتباه','ورود زودهنگام','ورود دیرهنگام','جابه‌جایی استاپ','خروج زودهنگام','بستن دیرهنگام سود','نادیده‌گرفتن ساختار','حجم اشتباه','ورود بدون تأیید'];
+const EV_FIELDS = [['cycle','سایکل'],['str','استراتژی معاملاتی'],['guard','حد محافظ']]; 
+const EV_NEXT = {'':'ok', ok:'bad', bad:''};
+const EV_SYM = {'':'○', ok:'✓', bad:'✕'};
+
+function fillSelect(id, opts, withEmpty){
+  const el = $('#' + id), cur = el.value;
+  el.innerHTML = (withEmpty ? '<option value="">— انتخاب نشده —</option>' : '') + opts.map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
+  if([...el.options].some(o => o.value === cur)) el.value = cur;
+}
+function evControl(t,k,lab){
+  const v = k === 'str' ? t.strCode : t[k];
+  if(!v) return '—';
+  const state=(t.eval||{})[k]||'';
+  const label=state==='ok'?'✓ صحیح':state==='bad'?'✕ غلط':'ارزیابی نشده';
+  const stateClass=state==='ok'?'selected-ok':state==='bad'?'selected-bad':'';
+  return `<div class="eval-row"><span class="eval-label" title="${escapeNewsHTML(v)}">${escapeNewsHTML(v)}</span><span class="eval-status ${stateClass}" aria-label="${lab}: ${label}">${label}</span></div>`;
+}
+function renderEvalReport(trades=db.trades){
+  const fields=[['str','استراتژی'],['cycle','سایکل'],['guard','حد محافظ']];
+  return `<div class="eval-report">${fields.map(([key,label])=>{
+    const assessed=trades.filter(t=>t.eval&&t.eval[key]);
+    const correct=assessed.filter(t=>t.eval[key]==='ok').length;
+    const wrong=assessed.filter(t=>t.eval[key]==='bad').length;
+    const accuracy=assessed.length?(correct/assessed.length*100).toFixed(1):'—';
+    return `<div class="eval-report-card"><b>${label}</b><small>صحیح: ${correct} | غلط: ${wrong}</small><small>ارزیابی‌شده: ${assessed.length} از ${trades.length}</small><small>درصد ارزیابی صحیح: ${accuracy}${accuracy==='—'?'':'%'}</small></div>`;
+  }).join('')}</div>`;
+}
+function compressTradeImage(file){
+  return new Promise((resolve,reject) => {
+    if(!file || !file.type.startsWith('image/')) return reject(new Error('لطفاً یک فایل تصویری انتخاب کن.'));
+    if(file.size > 12*1024*1024) return reject(new Error('حجم تصویر بیشتر از ۱۲ مگابایت است.'));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('خواندن تصویر ناموفق بود.'));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error('فایل تصویر قابل باز شدن نیست.'));
+      image.onload = () => {
+        const maxWidth = 1280, scale = Math.min(1,maxWidth/image.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1,Math.round(image.width*scale));
+        canvas.height = Math.max(1,Math.round(image.height*scale));
+        canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+        resolve(canvas.toDataURL('image/jpeg',0.76));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function bindImagePreview(inputId, previewId){
+  $('#' + inputId).addEventListener('change', async e => {
+    const file = e.target.files[0], preview = $('#' + previewId);
+    if(!file){ preview.style.display='none'; preview.src=''; return; }
+    try{ preview.src = await compressTradeImage(file); preview.style.display='block'; }
+    catch(err){ preview.style.display='none'; alert(err.message); e.target.value=''; }
+  });
+}
+bindImagePreview('jImage','jImagePreview');
+bindImagePreview('closeImage','closeImagePreview');
+
+$('#addJournalBtn').addEventListener('click', async () => {
+  const button = $('#addJournalBtn'); button.disabled = true;
+  try{
+    const lotRaw=$('#jLot').value.trim();
+    const lotValue=Number(lotRaw);
+    // لات و پنج فیلد مشخص‌شده باید همگی پیش از ثبت تکمیل باشند.
+    const requiredJournalFields=[
+      ['jCycle','سایکل'],['jStr','استراتژی معاملاتی'],['jGuard','حد محافظ'],
+      ['jMind','حالت روانی'],['jMoney','مدیریت سرمایه']
+    ];
+    const missingJournalFields=requiredJournalFields.some(([id])=>!$('#'+id).value || !$('#'+id).value.trim());
+    const invalidLot=!lotRaw || !Number.isFinite(lotValue) || lotValue<0.01 || lotValue>8;
+    if(invalidLot || missingJournalFields){
+      alert('لطفا اطلاعات لازم را پر کنید');
+      return;
+    }
+
+    const journalStatus=$('#jStatus').value==='open' ? 'open' : $('#jOutcome').value;
+    const enteredEval=readEvalButtons('journal');
+    if(journalStatus!=='open' && !evalsComplete(enteredEval)){ alert('برای ثبت معامله بسته‌شده، وضعیت صحیح یا غلط سایکل، استراتژی و حد محافظ را هر سه مشخص کن.'); return; }
+    if(journalStatus!=='open' && (!$('#jReason').value.trim() || !$('#jPnl').value.trim() || (journalStatus==='win' && !$('#jReward').value.trim()))){ alert('لطفا اطلاعات لازم را پر کنید'); return; }
+    const imageFile = $('#jImage').files[0];
+    const image = imageFile ? await compressTradeImage(imageFile) : '';
+    const selectedMind = $('#jMind').value;
+    const journalReward=journalStatus==='open' ? 0 : journalStatus==='loss' ? -1 : journalStatus==='incomplete' ? 0 : Number($('#jReward').value);
+    const enteredPnl=Number($('#jPnl').value)||0;
+    const journalPnl=journalStatus==='open' ? 0 : journalStatus==='win' ? Math.abs(enteredPnl) : journalStatus==='loss' ? -Math.abs(enteredPnl) : enteredPnl;
+    const newTrade={
+      id:Date.now(), tradeCode:nextAutoCode('TR',db.trades,'tradeCode'), createdAt:new Date().toISOString(), date:$('#jDate').value || todayISO(), sym:$('#jSym').value,
+      side:$('#jSide').value, strCode:$('#jStr').value, status:journalStatus,
+      lot:lotValue, reason:$('#jReason').value.trim(),
+      cycle:$('#jCycle').value, guard:$('#jGuard').value, mind:selectedMind,
+      psyStrategy:selectedMind, money:$('#jMoney').value, tech:$('#jTech').value,
+      eval:enteredEval,
+      ruleViolations:[], pnl:journalPnl, reward:journalReward, image, accountId:getActiveAccount()?.id ?? null
+    };
+    newTrade.ruleViolations=autoDetectRuleViolations(newTrade);
+    db.trades.push(newTrade);
+    if(newTrade.ruleViolations.length){
+      const warningList=newTrade.ruleViolations.map(r=>`• ${r.type==='psychological'?'روانی':'معاملاتی'}: ${r.title}`).join('\n');
+      alert('اخطار رعایت قوانین\n\nقوانین زیر بر اساس عنوانشان با اطلاعات معامله تطبیق داده شدند و رعایت نشده‌اند:\n'+warningList+'\n\nمعامله بدون محدودیت ثبت می‌شود.');
+    }
+    if(journalStatus!=='open') applyTradePnlToAccount(newTrade);
+    // پس از ثبت موفق، تمام فیلدهای فرم به حالت اولیه برگردند.
+    ['jLot','jTech','jReason','jPnl','jReward'].forEach(id=>$('#'+id).value='');
+    resetEvalButtons('journal');
+    ['jSym','jCycle','jStr','jGuard','jMind'].forEach(id=>{const el=$('#'+id);if(el)el.selectedIndex=0;});
+    $('#jDate').value=todayISO();
+    $('#jSide').value='Buy'; $('#jStatus').value='open';
+    $('#jOutcome').value='win'; $('#jMoney').value='';
+    $('#jImage').value=''; $('#jImagePreview').src=''; $('#jImagePreview').style.display='none';
+    updateJournalReasonRequirement();
+    $('#jOutcomeWrap').style.display='none'; $('#jPnlWrap').style.display='none'; $('#jRewardWrap').style.display='none';
+    saveDB(); renderAll();
+    const successMessage=journalStatus==='open'
+      ? 'معامله شما ثبت شد و در داشبورد در بخش معاملات باز نیز قرار گرفت.'
+      : 'معامله شما ثبت شد.';
+    alert(successMessage);
+  }catch(err){ alert(err.message || 'ذخیره معامله انجام نشد.'); }
+  finally{ button.disabled = false; }
+});
+
+$$('#archiveTabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#archiveTabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    archMode = btn.dataset.arch;
+    renderArchiveSection();
+  });
+});
+
+// ==================== استراتژی ====================
+function addStrategyBatchRow(){
+  const row = document.createElement('div');
+  row.className = 'form-grid str-batch-item';
+  row.style.cssText = 'padding:10px;border-radius:10px;background:var(--soft);border:1px solid var(--line)';
+  const reservedRows=[...$$('.str-batch-item')].map(r=>({code:r.querySelector('.s-code')?.value,guardCode:r.querySelector('.s-gcode')?.value}));
+  const nextE=nextAutoCode('E',[...db.strategies,...reservedRows],'code'), nextH=nextAutoCode('H',[...db.strategies,...reservedRows],'guardCode');
+  row.innerHTML = `
+    <div class="fg"><label>کد استراتژی (خودکار)</label><input type="text" class="s-code" readonly value="${nextE}"></div>
+    <div class="fg"><label>عنوان استراتژی</label><input type="text" class="s-title"></div>
+    <div class="fg"><label>کد حد محافظ (خودکار)</label><input type="text" class="s-gcode" readonly value="${nextH}"></div>
+    <div class="fg"><label>عنوان حد محافظ</label><input type="text" class="s-gtitle"></div>
+    <div class="fg"><button type="button" class="btn sm d" onclick="this.closest('.str-batch-item').remove()">حذف ردیف</button></div>
+  `;
+  $('#strategyBatchRows').appendChild(row);
+}
+$('#addStrRowBtn').addEventListener('click', addStrategyBatchRow);
+
+$('#saveStrategiesBtn').addEventListener('click', () => {
+  const pair = $('#stPair').value;
+  const cycle = $('#stCycle').value.trim() || 'سایکل عمومی';
+  const rows = $$('.str-batch-item');
+  let added = 0;
+  rows.forEach((r, idx) => {
+    const code = r.querySelector('.s-code').value.trim();
+    const title = r.querySelector('.s-title').value.trim();
+    if(code && title){
+      db.strategies.push({
+        id: Date.now() + idx,
+        pair,
+        cycle,
+        code,
+        title,
+        guardCode: r.querySelector('.s-gcode').value.trim() || nextAutoCode('H',db.strategies,'guardCode'),
+        guardTitle: r.querySelector('.s-gtitle').value.trim() || '-',
+        period: '-',
+        winRate: ''
+      });
+      added++;
+    }
+  });
+  if(added > 0){
+    saveDB();
+    $('#strategyBatchRows').innerHTML = '';
+    addStrategyBatchRow();
+    renderAll();
+  }
+});
+
+function getStrategyBacktestStats(strategy){
+  const backtestRows=db.backtests.filter(b=>b.pair===strategy.pair && b.strCode===strategy.code && b.cycle===strategy.cycle);
+  const tradeRows=db.trades.filter(t=>t.sym===strategy.pair && t.strCode===strategy.code && t.cycle===strategy.cycle && t.status!=='open').map(t=>({type:t.status,r:Number(t.reward||0),source:'journal'}));
+  const rows=[...backtestRows,...tradeRows];
+  const wins=rows.filter(b=>b.type==='win').length, losses=rows.filter(b=>b.type==='loss').length;
+  const completed=wins+losses;
+  return {rows,wins,losses,incomplete:rows.filter(b=>b.type==='incomplete').length,winRate:completed?(wins/completed*100).toFixed(1)+'%':'—'};
+}
+function renderStrategiesList(){
+  $('#strategiesListBody').innerHTML = db.strategies.map(s => {
+    const stats = getStrategyBacktestStats(s);
+    return `
+    <tr>
+      <td><b>${s.pair}</b></td><td>${s.cycle}</td>
+      <td><span class="tag open">${s.code}</span></td><td>${s.title}</td>
+      <td>${s.guardCode}</td><td>${s.guardTitle}</td>
+      <td class="pos">${stats.winRate}</td>
+      <td><button class="btn sm d" onclick="deleteStrategy(${s.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+window.deleteStrategy = function(id){
+  db.strategies = db.strategies.filter(s => s.id !== id);
+  saveDB();
+  renderAll();
+};
+
+// ==================== بک تست ====================
+function fillStrategyOptions(pairSelectId, strategySelectId, cycleSelectId){
+  const pair = $('#' + pairSelectId).value;
+  const cycle = $('#' + cycleSelectId).value;
+  const strategies = db.strategies.filter(s => s.pair === pair && (!cycle || s.cycle === cycle));
+  $('#' + strategySelectId).innerHTML = strategies.map(s => `<option value="${s.code}">${s.code} - ${s.title}</option>`).join('');
+}
+function fillCycleOptions(pairSelectId, cycleSelectId, strategySelectId){
+  const pair = $('#' + pairSelectId).value;
+  const oldCycle = $('#' + cycleSelectId).value;
+  const cycles = [...new Set(db.strategies.filter(s => s.pair === pair).map(s => s.cycle))];
+  $('#' + cycleSelectId).innerHTML = cycles.map(c => `<option value="${c}">${c}</option>`).join('');
+  if(cycles.includes(oldCycle)) $('#' + cycleSelectId).value = oldCycle;
+  fillStrategyOptions(pairSelectId, strategySelectId, cycleSelectId);
+}
+function updateBacktestDropdowns(){
+  fillCycleOptions('btPair','btCycleSelect','btStrategySelect');
+}
+function updateBatchBacktestDropdowns(){
+  fillCycleOptions('btBatchPair','btBatchCycle','btBatchStrategy');
+}
+function updateBacktestResultViews(){
+  renderBacktestReports();
+  renderBacktestArchive();
+  renderStrategiesList();
+}
+function renderBacktestSection(){
+  updateBacktestDropdowns();
+  updateBatchBacktestDropdowns();
+  renderBacktestReports();
+  renderBacktestArchive();
+}
+function selectedBacktestData(prefix){
+  const pair = $('#' + prefix + 'Pair').value;
+  const strategyId = prefix === 'bt' ? 'btStrategySelect' : 'btBatchStrategy';
+  const cycleId = prefix === 'bt' ? 'btCycleSelect' : 'btBatchCycle';
+  return {pair, strCode:$('#' + strategyId).value, cycle:$('#' + cycleId).value};
+}
+$('#btPair').addEventListener('change', updateBacktestDropdowns);
+$('#btCycleSelect').addEventListener('change', () => fillStrategyOptions('btPair','btStrategySelect','btCycleSelect'));
+$('#btBatchPair').addEventListener('change', updateBatchBacktestDropdowns);
+$('#btBatchCycle').addEventListener('change', () => fillStrategyOptions('btBatchPair','btBatchStrategy','btBatchCycle'));
+$('#btSingleType').addEventListener('change', () => {
+  const isWin = $('#btSingleType').value === 'win';
+  $('#btSingleRewardWrap').style.display = isWin ? '' : 'none';
+});
+$('#btBatchType').addEventListener('change', () => {
+  const isWin = $('#btBatchType').value === 'win';
+  $('#btBatchRewardsWrap').style.display = isWin ? '' : 'none';
+  $('#btBatchCountWrap').style.display = isWin ? 'none' : '';
+});
+$('#btAddSingleBtn').addEventListener('click', () => {
+  const data = selectedBacktestData('bt');
+  if(!data.strCode || !data.cycle){ alert('ابتدا برای این ارز یک استراتژی معاملاتی ثبت کن.'); return; }
+  const type = $('#btSingleType').value;
+  const rawReward = $('#btSingleR').value.trim();
+  if(type === 'win' && (rawReward === '' || !Number.isFinite(Number(rawReward)) || Number(rawReward) <= 0)){ alert('مقدار ریوارد باید عددی بزرگ‌تر از صفر باشد.'); return; }
+  const r = type === 'win' ? Number(rawReward) : type === 'loss' ? -1 : 0;
+  db.backtests.push({id:Date.now(), ...data, type, r});
+  saveDB(); $('#btSingleR').value = '';
+  updateBacktestResultViews();
+});
+$('#btAddBatchBtn').addEventListener('click', () => {
+  const data = selectedBacktestData('btBatch');
+  if(!data.strCode || !data.cycle){ alert('ابتدا برای این ارز یک استراتژی معاملاتی ثبت کن.'); return; }
+  const type = $('#btBatchType').value;
+  let entries = [];
+  if(type === 'win'){
+    const raw = $('#btBatchRewards').value.trim();
+    entries = raw.split(/\s+/).filter(Boolean).map(v => Number(toEnDigits(v))).filter(v => Number.isFinite(v));
+    if(!entries.length || entries.length !== raw.split(/\s+/).filter(Boolean).length || entries.some(v => v <= 0)){ alert('ریواردها باید عددهای بزرگ‌تر از صفر باشند و با فاصله از هم وارد شوند.'); return; }
+  } else {
+    const count = Math.floor(Number($('#btBatchCount').value));
+    if(!count || count < 1){ alert('تعداد بک‌تست‌ها را وارد کن.'); return; }
+    entries = Array(count).fill(type === 'loss' ? -1 : 0);
+  }
+  entries.forEach((r, i) => db.backtests.push({id:Date.now()+i, ...data, type, r}));
+  saveDB(); $('#btBatchRewards').value = ''; $('#btBatchCount').value = '';
+  updateBacktestResultViews();
+});
+$('#btFilterPair').addEventListener('change', renderBacktestReports);
+$('#btArchivePair').addEventListener('change', renderBacktestArchive);
+function renderBacktestReports(){
+  const pairFilter = $('#btFilterPair') ? $('#btFilterPair').value : 'all';
+  const strategies = db.strategies.filter(s => pairFilter === 'all' || s.pair === pairFilter);
+  $('#btReportBody').innerHTML = strategies.map(s => {
+    const stats = getStrategyBacktestStats(s), rows = stats.rows, total = rows.length;
+    const netR = rows.reduce((sum,b)=>sum+Number(b.r||0),0);
+    const avgR = total ? netR/total : 0;
+    return `<tr><td><b>${s.pair}</b></td><td>${s.cycle}</td><td><span class="tag open">${s.code}</span></td><td>${s.title}</td><td>${total}</td><td class="pos">${stats.wins}</td><td class="neg">${stats.losses}</td><td>${stats.incomplete}</td><td class="pos"><b>${stats.winRate}</b></td><td class="ltr ${netR>=0?'pos':'neg'}">${netR>=0?'+':''}${netR.toFixed(2)} R</td><td class="ltr">${avgR.toFixed(2)} R</td></tr>`;
+  }).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--mut)">استراتژی معاملاتی برای این ارز ثبت نشده است.</td></tr>';
+}
+function renderBacktestArchive(){
+  if(!$('#btArchiveBody')) return;
+  const pairFilter = $('#btArchivePair') ? $('#btArchivePair').value : 'all';
+  const rows = db.backtests.filter(b => pairFilter === 'all' || b.pair === pairFilter).slice().reverse();
+  $('#btArchiveBody').innerHTML = rows.map(b => {
+    const st = db.strategies.find(s => s.pair === b.pair && s.code === b.strCode && s.cycle === b.cycle);
+    const typeLabel = b.type === 'win' ? 'سود' : b.type === 'loss' ? 'استاپ' : 'ناتمام';
+    const dot = b.type === 'win' ? 'dot-win' : b.type === 'loss' ? 'dot-loss' : 'dot-incomplete';
+    return `<tr><td><b>${b.pair}</b></td><td>${b.cycle || '—'}</td><td>${b.strCode}${st ? ' - ' + st.title : ''}</td><td><span class="archive-status-dot ${dot}"></span> ${typeLabel}</td><td class="ltr">${Number(b.r||0).toFixed(2)} R</td><td><button class="btn sm d" onclick="deleteBacktest(${b.id})">✕</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--mut)">هنوز بک‌تستی ثبت نشده است.</td></tr>';
+}
+window.deleteBacktest = function(id){
+  db.backtests = db.backtests.filter(b => b.id !== id);
+  saveDB(); updateBacktestResultViews();
+};
+
+// ==================== چارت آنلاین TradingView ====================
+function loadTradingView(symbol){
+  const box = $('#tvContainer');
+  box.dataset.loaded = '1';
+  box.innerHTML = `
+    <iframe
+      src="https://s.tradingview.com/widgetembed/?frameElementId=tv_chart&symbol=${encodeURIComponent(symbol)}&interval=60&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=060d18&theme=dark&style=1&timezone=Asia%2FTehran&withdateranges=1&locale=en"
+      style="width:100%;height:100%;border:0"
+      allowtransparency="true"
+      scrolling="no"
+      allowfullscreen>
+    </iframe>
+  `;
+}
+
+$$('#tvSymTabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#tvSymTabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadTradingView(btn.dataset.tv);
+  });
+});
+
+// ==================== گزارش گیری ====================
+let repRange = 'weekly';
+function isoShift(iso,days=0,months=0,years=0){
+  const [y,m,d]=iso.split('-').map(Number); const date=new Date(y,m-1,1,12,0,0);
+  date.setFullYear(date.getFullYear()+years); date.setMonth(date.getMonth()+months);
+  const last=new Date(date.getFullYear(),date.getMonth()+1,0,12).getDate(); date.setDate(Math.min(d,last)+days);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+function getPeriodBounds(range){
+  const to=todayISO();
+  if(range==='weekly') return {from:isoShift(to,-7),to};
+  if(range==='monthly') return {from:isoShift(to,0,-1),to};
+  if(range==='yearly') return {from:isoShift(to,0,0,-1),to};
+  const dates=(db.trades||[]).map(t=>t.date).filter(Boolean).sort(); return {from:dates[0]||to,to};
+}
+function weekStartISO(iso){
+  const date = new Date(iso+'T12:00:00');
+  const day = (date.getDay()+6)%7;
+  date.setDate(date.getDate()-day);
+  return date.toISOString().slice(0,10);
+}
+function addDaysISO(iso,days){ const date=new Date(iso+'T12:00:00'); date.setDate(date.getDate()+days); return date.toISOString().slice(0,10); }
+function renderMistakesReport(trades){
+  const categories = [
+    ['cycle','سایکل'],
+    ['str','استراتژی'],
+    ['guard','حد محافظ']
+  ];
+  const countTop=(values)=>{
+    const freq={};
+    values.filter(v=>String(v||'').trim()).forEach(v=>{freq[v]=(freq[v]||0)+1;});
+    const entries=Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+    if(!entries.length) return {names:'—',count:0};
+    const max=entries[0][1];
+    return {names:entries.filter(x=>x[1]===max).map(x=>x[0]).join('، '),count:max};
+  };
+  const psych=countTop(trades.map(t=>t.mind).filter(v=>!['آرام و متمرکز','مطمئن','رعایت شد'].includes(v)));
+  const money=countTop(trades.map(t=>t.money).filter(v=>v && v!=='رعایت شد'));
+  const cards=categories.map(([key,label])=>{
+    const count=trades.filter(t=>t.eval && t.eval[key]==='bad').length;
+    return `<div class="kpi ${count?'neg':'neu'}"><span>تعداد اشتباه ${label}</span><b>${count}</b><small>مورد ثبت‌شده به‌عنوان غلط</small></div>`;
+  });
+  cards.push(`<div class="kpi ${psych.count?'neg':'neu'}"><span>بیشترین اشتباه روانی</span><b>${psych.count}</b><small>${safeRuleText(psych.names)}</small></div>`);
+  cards.push(`<div class="kpi ${money.count?'neg':'neu'}"><span>بیشترین اشتباه مدیریت سرمایه</span><b>${money.count}</b><small>${safeRuleText(money.names)}</small></div>`);
+  $('#mistakeTopCards').innerHTML=cards.join('');
+
+  const violations={};
+  trades.forEach(t=>(Array.isArray(t.ruleViolations)?t.ruleViolations:[]).forEach(r=>{
+    const key=`${r.type||'trading'}|${r.id||r.code||r.title}`;
+    if(!violations[key]) violations[key]={type:r.type||'trading',title:r.title||r.text||'قانون ثبت‌شده',code:r.code||'',count:0};
+    violations[key].count++;
+  }));
+  const rows=Object.values(violations).sort((a,b)=>a.type.localeCompare(b.type)||a.title.localeCompare(b.title,'fa'));
+  $('#ruleViolationReport').innerHTML=rows.length?`<div class="tbl-wrap"><table><thead><tr><th>نوع قانون</th><th>قانون رعایت‌نشده</th><th>تعداد دفعات</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.type==='psychological'?'استراتژی روانی':'معاملاتی'}</td><td><b>${safeRuleText(r.title)}</b>${r.code?` <small>(${safeRuleText(r.code)})</small>`:''}</td><td>${r.count}</td></tr>`).join('')}</tbody></table></div>`:'<div style="color:var(--mut);font-size:12px;padding:8px 0">در این بازه قانونی به‌عنوان نقض‌شده ثبت نشده است.</div>';
+}
+function renderReports(){
+  const {from,to}=getPeriodBounds(repRange);
+  $('#repDateRange').textContent=`از ${formatDualDate(from)} تا ${formatDualDate(to)}`;
+  const allTrades=db.trades.filter(t=>{
+    if(from && t.date < from) return false;
+    if(to && t.date > to) return false;
+    return true;
+  });
+  const trades=allTrades.filter(t=>t.status!=='open');
+  const wins=trades.filter(t=>t.status==='win').length, losses=trades.filter(t=>t.status==='loss').length, incomplete=trades.filter(t=>t.status==='incomplete').length;
+  const openCount=allTrades.filter(t=>t.status==='open').length;
+  const winRate=trades.length ? (wins/trades.length*100).toFixed(1) : '0.0';
+  const usd=trades.reduce((sum,t)=>sum+Number(t.pnl||0),0), reward=trades.reduce((sum,t)=>sum+Number(t.reward||0),0);
+  $('#repKpis').innerHTML = `
+    <div class="kpi neu"><span>کل معاملات ثبت‌شده</span><b>${allTrades.length}</b><small>همراه با معاملات باز</small></div>
+    <div class="kpi neu"><span>معاملات باز</span><b>${openCount}</b></div>
+    <div class="kpi pos"><span>معاملات سودده</span><b>${wins}</b></div>
+    <div class="kpi neg"><span>معاملات ضررده</span><b>${losses}</b></div>
+    <div class="kpi neu"><span>معاملات ناتمام</span><b>${incomplete}</b></div>
+    <div class="kpi ${Number(winRate)>=50?'pos':'neu'}"><span>وین‌ریت معاملات بسته</span><b>${winRate}%</b></div>
+    <div class="kpi ${usd>=0?'pos':'neg'}"><span>برآیند دلاری بسته‌شده</span><b class="ltr">${usd>=0?'+':''}${usd.toFixed(2)}$</b></div>
+    <div class="kpi ${reward>=0?'pos':'neg'}"><span>برآیند ریوارد بسته‌شده</span><b class="ltr">${reward>=0?'+':''}${reward.toFixed(2)}R</b></div>
+  `;
+  renderProgressChart('#repChartBox',repRange,from,to);
+  renderMistakesReport(allTrades);
+
+}
+
+$$('#repRangeTabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#repRangeTabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    repRange = btn.dataset.rep;
+    renderReports();
+  });
+});
+
+function renderPsy(){
+  $('#psyBody').innerHTML = db.psy.length ? db.psy.map(r => `
+    <tr><td><span class="tag open">${r.code || '—'}</span></td><td><b>${r.state}</b></td><td><button class="btn sm d" onclick="deletePsy(${r.id})">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="3" style="text-align:center;color:var(--mut)">هنوز حالتی ثبت نشده</td></tr>';
+  db.psyRules=db.psyRules||[];
+  $('#psyRulesBody').innerHTML=db.psyRules.length?db.psyRules.map(r=>`<tr><td><span class="tag open">${r.code||'—'}</span></td><td><b>${r.title||''}</b></td><td>${r.text||''}</td><td><button class="btn sm d" onclick="deletePsyRule(${r.id})">✕</button></td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--mut)">قانون روانی ثبت نشده</td></tr>';
+}window.deletePsy = function(id){ db.psy = db.psy.filter(r => r.id !== id); saveDB(); renderAll(); };
+window.deletePsyRule = function(id){ db.psyRules=(db.psyRules||[]).filter(r=>r.id!==id); saveDB(); renderAll(); };
+$('#addPsyBtn').addEventListener('click', () => {
+  const state=$('#psyState').value.trim();
+  if(!state){alert('حالت روانی را وارد کن.');return;}
+  if(db.psy.some(x=>x.state.toLowerCase()===state.toLowerCase())){alert('این حالت روانی قبلاً ثبت شده است.');return;}
+  db.psy.push({id:Date.now(),code:nextAutoCode('P',db.psy,'code'),state});
+  $('#psyState').value=''; saveDB(); renderAll();
+});
+$('#addPsyRuleBtn').addEventListener('click',()=>{
+  const title=$('#psyRuleTitle').value.trim(), textValue=$('#psyRuleText').value.trim();
+  if(!title||!textValue){alert('عنوان و شرح قانون استراتژی روانی را وارد کن.');return;}
+  db.psyRules=db.psyRules||[];
+  db.psyRules.push({id:Date.now(),code:nextAutoCode('Q',db.psyRules,'code'),title,text:textValue});
+  $('#psyRuleTitle').value='';$('#psyRuleText').value='';saveDB();renderAll();
+});
+
+const DEFAULT_PIP_VALUES = {EURUSD:10,GBPUSD:10,AUDUSD:10,NZDUSD:10,USDJPY:6.67,USDCAD:7.3,USDCHF:11.2,MANUAL:10};
+function renderMoney(){
+  const account=getActiveAccount();
+  $('#mmCapital').value=account ? Number(account.balance||0).toFixed(2) : '';
+  $('#mmCapital').placeholder=account ? 'موجودی فعلی حساب فعال (سرمایه اولیه + سود/ضرر تحقق‌یافته)' : 'ابتدا حساب را ایجاد یا انتخاب کن';
+  renderAccountButton();
+  calculatePositionSize();
+}
+function calculatePositionSize(){
+  const capital=Number($('#mmCapital').value), riskPct=Number($('#mmRiskPct').value), stopPips=Number($('#mmStopPips').value), pipValue=Number($('#mmPipValue').value);
+  const result=$('#mmCalcResult');
+  if(!(capital>0) || !(riskPct>0) || !(riskPct<=100) || !(stopPips>0) || !(pipValue>0)){
+    result.innerHTML='<span>حجم پیشنهادی</span><b>—</b><small>'+(capital>0?'درصد ریسک، فاصله حد محافظ و ارزش پیپ را با عدد معتبر وارد کن.':'ابتدا از بخش «حساب» نام حساب و مقدار سرمایه را تعیین کن.')+'</small>';
+    return null;
+  }
+  const riskAmount=capital*riskPct/100;
+  const effectivePips=stopPips/10;
+  const rawLot=riskAmount/(effectivePips*pipValue);
+  const lot=Math.floor(rawLot*100)/100;
+  const actualRisk=lot*effectivePips*pipValue;
+  result.innerHTML=`<span>حجم پیشنهادی برای ${$('#mmPair').selectedOptions[0].text}</span><b class="ltr">${lot.toFixed(2)} لات</b><small>ریسک مجاز: $${riskAmount.toFixed(2)} | ریسک با حجم گرد‌شده: $${actualRisk.toFixed(2)} | فاصله: ${effectivePips.toFixed(1)} پیپ (${stopPips} Pipette) | ارزش پیپ: $${pipValue.toFixed(2)} برای هر لات</small><div style="margin-top:12px"><button type="button" class="btn g" id="applyCalculatedLot">انتقال حجم به فرم ثبت معامله</button></div>`;
+  $('#applyCalculatedLot').addEventListener('click',()=>{
+    $('#jLot').value=lot.toFixed(2);
+    if($('#jSym').querySelector(`option[value="${$('#mmPair').value}"]`)) { $('#jSym').value=$('#mmPair').value; updateJournalStrategyOptions(); }
+    switchSection('journal');
+    $('#jLot').focus();
+  });
+  return {lot,riskAmount,actualRisk};
+}
+$('#mmPair').addEventListener('change',()=>{
+  calculatePositionSize();
+});
+$('#mmCalculateBtn').addEventListener('click',calculatePositionSize);
+['mmCapital','mmRiskPct','mmStopPips','mmPipValue'].forEach(id=>$('#'+id).addEventListener('input',calculatePositionSize));
+
+function renderAll(){
+  updateClocks();
+  renderDashboard();
+  if($('#sec-news').classList.contains('active')) {
+    renderNews($('#newsDateInput').value || todayISO());
+  }
+  renderJournalSection();
+  renderArchiveSection();
+  renderRulesSection();
+  renderStrategiesList();
+  renderPsy();
+  renderMoney();
+  renderBacktestSection();
+  renderReports();
+}
+
+// تاریخ معامله در فرم ثبت، در شروع برنامه به‌صورت پیش‌فرض روی تاریخ امروز دستگاه تنظیم می‌شود.
+if($('#jDate') && !$('#jDate').value) $('#jDate').value = todayISO();
+addStrategyBatchRow();
+renderAll();
+window.addEventListener('load',()=>restoreCloudSession());
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration failed:', err)));
+}
+</script>
+</body>
+</html>
