@@ -20,7 +20,7 @@ for (const file of ['package.json', 'capacitor.config.json', 'www/manifest.webma
 }
 const required = ['سازنده و توسعه دهنده محمد کواز', 'تمامی حقوق مادی و معنوی محفوظ می باشد'];
 for (const phrase of required) if (!html.includes(phrase)) throw new Error(`Required footer text missing: ${phrase}`);
-if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/html\s*>/i.test(html)) {
+if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/body\s*>/i.test(html) || !/<\/html\s*>/i.test(html)) {
   throw new Error('Dashboard HTML document structure is incomplete.');
 }
 console.log(`Checks passed: ${checked} inline scripts, Electron entry, service worker, 4 JSON configs, footer, and HTML document structure.`);
