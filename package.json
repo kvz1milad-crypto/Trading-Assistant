@@ -6,7 +6,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "start:desktop": "electron .",
-    "build:windows": "electron-builder --win nsis --x64",
+    "build:windows": "electron-builder --win nsis --x64 --publish never",
     "cap:sync": "cap sync",
     "android:add": "cap add android",
     "android:open": "cap open android",
@@ -25,9 +25,28 @@
   "build": {
     "appId": "com.mkovaz.tradingjournal",
     "productName": "Trading Journal",
-    "directories": {"output": "release"},
-    "files": ["electron/**/*", "www/**/*", "package.json"],
-    "win": {"target": [{"target": "nsis", "arch": ["x64"]}]},
-    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true}
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
