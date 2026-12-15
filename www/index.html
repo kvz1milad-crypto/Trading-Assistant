@@ -1163,23 +1163,8 @@ const DEFAULT_DATA = {
     {id:4, pair:'BTC', cycle:'سایکل ۳ - شبانه', code:'ST-301', title:'واگرایی و شکست روند', guardCode:'GD-03', guardTitle:'حداکثر ریسک ۱ درصد', period:'پاییز ۱۴۰۵', winRate:'60%'},
     {id:5, pair:'US30', cycle:'سایکل ۲ - نیویورک', code:'ST-401', title:'مومنتوم بازگشایی وال‌استریت', guardCode:'GD-02', guardTitle:'عدم ورود ۱۵ دقیقه قبل خبر قرمز', period:'پاییز ۱۴۰۵', winRate:'70%'}
   ],
-  trades: [
-    {id:1, date:todayISO(), sym:'XAUUSD', side:'Buy', strCode:'ST-204', status:'open', lot:0.20, entry:2645.5, pnl:0, reward:0},
-    {id:2, date:todayISO(), sym:'EURUSD', side:'Sell', strCode:'ST-101', status:'open', lot:0.50, entry:1.0840, pnl:0, reward:0},
-    {id:3, date:todayISO(), sym:'XAUUSD', side:'Buy', strCode:'ST-204', status:'win', lot:0.30, entry:2632.0, pnl:240, reward:2.4},
-    {id:4, date:todayISO(), sym:'GBPUSD', side:'Sell', strCode:'ST-105', status:'loss', lot:0.40, entry:1.2690, pnl:-100, reward:-1.0},
-    {id:5, date:todayISO(), sym:'US30', side:'Buy', strCode:'ST-401', status:'incomplete', lot:0.15, entry:43850, pnl:15, reward:0.2},
-    {id:6, date:'2026-12-02', sym:'EURUSD', side:'Buy', strCode:'ST-101', status:'win', lot:0.50, entry:1.0790, pnl:190, reward:1.9},
-    {id:7, date:'2026-11-24', sym:'BTC', side:'Buy', strCode:'ST-301', status:'win', lot:0.10, entry:94200, pnl:320, reward:3.2}
-  ],
-  backtests: [
-    {id:1, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'win', r:2.5},
-    {id:2, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'win', r:2.0},
-    {id:3, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'loss', r:-1.0},
-    {id:4, pair:'XAUUSD', strCode:'ST-204', cycle:'سایکل ۲ - نیویورک', period:'پاییز ۱۴۰۵', type:'incomplete', r:0},
-    {id:5, pair:'EURUSD', strCode:'ST-101', cycle:'سایکل ۱ - لندن', period:'پاییز ۱۴۰۵', type:'win', r:2.2},
-    {id:6, pair:'EURUSD', strCode:'ST-101', cycle:'سایکل ۱ - لندن', period:'پاییز ۱۴۰۵', type:'loss', r:-1.0}
-  ],
+  trades: [],
+  backtests: [],
   customWeeks: [
     {id:1, name:'هفته اول آذر', startDate:'2026-11-22'},
     {id:2, name:'هفته دوم آذر', startDate:'2026-11-29'},
@@ -1301,7 +1286,28 @@ function makeFreshWorkspace(){
   (fresh.backtests||[]).forEach(b=>{const code=oldToNew.get(`${b.pair}|${b.strCode}`);if(code)b.strCode=code;});
   return fresh;
 }
+function cleanBundledSampleTransactions(target=db){
+  const sampleTrades=[
+    [1,'XAUUSD','ST-204',0.20,2645.5,'open',0],
+    [2,'EURUSD','ST-101',0.50,1.0840,'open',0],
+    [3,'XAUUSD','ST-204',0.30,2632.0,'win',240],
+    [4,'GBPUSD','ST-105',0.40,1.2690,'loss',-100],
+    [5,'US30','ST-401',0.15,43850,'incomplete',15],
+    [6,'EURUSD','ST-101',0.50,1.0790,'win',190],
+    [7,'BTC','ST-301',0.10,94200,'win',320]
+  ];
+  const sampleBacktests=[
+    [1,'XAUUSD','ST-204','win',2.5],[2,'XAUUSD','ST-204','win',2.0],
+    [3,'XAUUSD','ST-204','loss',-1.0],[4,'XAUUSD','ST-204','incomplete',0],
+    [5,'EURUSD','ST-101','win',2.2],[6,'EURUSD','ST-101','loss',-1.0]
+  ];
+  const tradeKey=t=>sampleTrades.some(x=>Number(t.id)===x[0]&&t.sym===x[1]&&t.strCode===x[2]&&Number(t.lot)===x[3]&&Number(t.entry)===x[4]&&t.status===x[5]&&Number(t.pnl||0)===x[6]);
+  const backKey=b=>sampleBacktests.some(x=>Number(b.id)===x[0]&&b.pair===x[1]&&b.strCode===x[2]&&b.type===x[3]&&Number(b.r)===x[4]);
+  target.trades=(target.trades||[]).filter(t=>!tradeKey(t));
+  target.backtests=(target.backtests||[]).filter(b=>!backKey(b));
+}
 function saveDB(){
+  cleanBundledSampleTransactions(db);
   try{
     const active=getActiveAccount();
     if(active) localStorage.setItem(accountWorkspaceKey(active.id),JSON.stringify(getWorkspaceSnapshot(db)));
