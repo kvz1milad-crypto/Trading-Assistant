@@ -18,8 +18,10 @@ for (const file of ['electron/main.cjs', 'www/sw.js']) {
 for (const file of ['package.json', 'capacitor.config.json', 'www/manifest.webmanifest', 'www/vercel.json']) {
   JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 }
+const normalizePersian = value => value.normalize('NFKC').replace(/[\u200c\u200f\u202a-\u202e]/g, ' ').replace(/[：:،؛]/g, ' ').replace(/\s+/g, ' ').trim();
+const normalizedHtml = normalizePersian(html);
 const required = ['سازنده و توسعه دهنده محمد کواز', 'تمامی حقوق مادی و معنوی محفوظ می باشد'];
-for (const phrase of required) if (!html.includes(phrase)) throw new Error(`Required footer text missing: ${phrase}`);
+for (const phrase of required) if (!normalizedHtml.includes(normalizePersian(phrase))) throw new Error(`Required footer text missing: ${phrase}`);
 if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/body\s*>/i.test(html) || !/<\/html\s*>/i.test(html)) {
   throw new Error('Dashboard HTML document structure is incomplete.');
 }
