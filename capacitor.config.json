@@ -1,6 +1,6 @@
 {
   "appId": "com.mkovaz.tradingjournal",
-  "appName": "ژورنال معاملات",
+  "appName": "Trading Assistant",
   "webDir": "www",
   "server": { "androidScheme": "https" }
 }
