@@ -1,0 +1,33 @@
+{
+  "name": "trading-dashboard-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop and Android wrappers for the existing Persian trading dashboard",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start:desktop": "electron .",
+    "build:windows": "electron-builder --win nsis --x64",
+    "cap:sync": "cap sync",
+    "android:add": "cap add android",
+    "android:open": "cap open android",
+    "android:build": "cap sync android && cap build android",
+    "check": "node scripts/check.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.mkovaz.tradingjournal",
+    "productName": "Trading Journal",
+    "directories": {"output": "release"},
+    "files": ["electron/**/*", "www/**/*", "package.json"],
+    "win": {"target": [{"target": "nsis", "arch": ["x64"]}]},
+    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true}
+  }
+}
