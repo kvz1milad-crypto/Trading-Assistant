@@ -1,4 +1,4 @@
-name: Build Windows and Android installers
+name: Build Trading Assistant installers
 
 on:
   workflow_dispatch:
@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: installers-${{ github.ref }}
+  group: trading-assistant-installers-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   windows:
-    name: Windows installer (EXE)
+    name: Trading Assistant for Windows (x64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,18 +25,18 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check source
         run: npm run check
-      - name: Build installer
+      - name: Build Windows installer
         run: npm run build:windows
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Trading-Journal-Windows-x64
+          name: Trading-Assistant-Windows-x64
           path: release/*.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
   android:
-    name: Android APK (debug)
+    name: Trading Assistant for Android (release APK)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,13 +60,21 @@ jobs:
         run: npx cap add android
       - name: Sync dashboard into Android project
         run: npx cap sync android
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Sign release APK with temporary CI debug key
+        working-directory: android
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out app/build/outputs/apk/release/app-release-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release-signed.apk
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: Trading-Journal-Android-APK-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Trading-Assistant-Android-APK
+          path: android/app/build/outputs/apk/release/app-release-signed.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
