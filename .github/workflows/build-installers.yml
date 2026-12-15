@@ -47,7 +47,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install Android SDK components
         run: |
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
