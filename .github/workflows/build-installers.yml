@@ -32,11 +32,24 @@ jobs:
           $pngText = (Get-Content resources/icon-128.png.base64 -Raw).Trim()
           $png = [Convert]::FromBase64String($pngText)
           [System.IO.File]::WriteAllBytes("www/icons/icon-128.png", $png)
-          $header = [byte[]](0,0,1,0,1,0,64,64,0,0,1,0,32,0)
-          $size = [BitConverter]::GetBytes([int]$png.Length)
+          Add-Type -AssemblyName System.Drawing
+          $sourceStream = [System.IO.MemoryStream]::new($png)
+          $sourceBitmap = [System.Drawing.Bitmap]::new($sourceStream)
+          $bitmap = [System.Drawing.Bitmap]::new(256, 256)
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+          $graphics.DrawImage($sourceBitmap, 0, 0, 256, 256)
+          $iconStream = [System.IO.MemoryStream]::new()
+          $bitmap.Save($iconStream, [System.Drawing.Imaging.ImageFormat]::Png)
+          $iconPng = $iconStream.ToArray()
+          $header = [byte[]](0,0,1,0,1,0,0,0,0,0,1,0,32,0)
+          $size = [BitConverter]::GetBytes([int]$iconPng.Length)
           $offset = [BitConverter]::GetBytes([int]22)
-          $ico = [byte[]]($header + $size + $offset + $png)
+          $ico = [byte[]]($header + $size + $offset + $iconPng)
           [System.IO.File]::WriteAllBytes("build/icon.ico", $ico)
+          $graphics.Dispose(); $bitmap.Dispose(); $sourceBitmap.Dispose()
+          $iconStream.Dispose(); $sourceStream.Dispose()
       - name: Build Windows installer
         run: npm run build:windows
       - name: Upload Windows installer
