@@ -22,6 +22,8 @@ const normalizePersian = value => value.normalize('NFKC').replace(/[\u200c\u200f
 const normalizedHtml = normalizePersian(html);
 const required = ['سازنده و توسعه دهنده محمد کواز', 'تمامی حقوق مادی و معنوی محفوظ می باشد'];
 for (const phrase of required) if (!normalizedHtml.includes(normalizePersian(phrase))) throw new Error(`Required footer text missing: ${phrase}`);
+if (!html.includes('mobile-quickbar') || !html.includes('data-sec="money"') || !html.includes('icons/icon-128.png')) throw new Error('Mobile quick navigation or app icon reference missing.');
+if (!html.includes('class="app-footer"')) throw new Error('Bottom footer class missing.');
 if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/body\s*>/i.test(html) || !/<\/html\s*>/i.test(html)) {
   throw new Error('Dashboard HTML document structure is incomplete.');
 }
