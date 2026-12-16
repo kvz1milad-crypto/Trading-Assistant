@@ -23,6 +23,12 @@ const normalizedHtml = normalizePersian(html);
 const required = ['سازنده و توسعه دهنده محمد کواز', 'تمامی حقوق مادی و معنوی محفوظ می باشد'];
 for (const phrase of required) if (!normalizedHtml.includes(normalizePersian(phrase))) throw new Error(`Required footer text missing: ${phrase}`);
 if (!html.includes('mobile-quickbar') || !html.includes('data-sec="money"') || !html.includes('icons/icon-128.png')) throw new Error('Mobile quick navigation or app icon reference missing.');
+const quickItems = [...html.matchAll(/class="nav-item mobile-quick-item"/g)].length;
+if (quickItems !== 5) throw new Error(`Expected exactly five mobile quick buttons, found ${quickItems}.`);
+if (!html.includes('.mobile-quickbar{display:none}') || !html.includes('@media (max-width:768px)')) throw new Error('Mobile quick navigation must be hidden on desktop.');
+const iconBase64 = fs.readFileSync(path.join(root, 'resources', 'icon-128.png.base64'), 'utf8').trim();
+const iconBytes = Buffer.from(iconBase64, 'base64');
+if (iconBase64.length % 4 !== 0 || iconBytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Supplied app icon is not valid PNG base64.');
 if (!html.includes('class="app-footer"')) throw new Error('Bottom footer class missing.');
 if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/body\s*>/i.test(html) || !/<\/html\s*>/i.test(html)) {
   throw new Error('Dashboard HTML document structure is incomplete.');
