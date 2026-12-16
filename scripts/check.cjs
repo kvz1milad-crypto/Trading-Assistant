@@ -29,7 +29,7 @@ if (!html.includes('.mobile-quickbar{display:none}') || !html.includes('@media (
 const iconBase64 = fs.readFileSync(path.join(root, 'resources', 'icon-128.png.base64'), 'utf8').trim();
 const iconBytes = Buffer.from(iconBase64, 'base64');
 if (iconBase64.length % 4 !== 0 || iconBytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Supplied app icon is not valid PNG base64.');
-if (!html.includes('overscroll-behavior:contain') || !html.includes('touch-action:pan-y') || !html.includes('max-height:calc(100dvh')) throw new Error('Mobile sidebar scrolling safeguards missing.');
+if (!html.includes('overflow-y:scroll') || !html.includes('height:calc(100dvh - 82px') || !html.includes('overscroll-behavior-y:contain') || !html.includes('webkitOverflowScrolling = \'touch\'')) throw new Error('Mobile sidebar scrolling safeguards missing.');
 if (!html.includes('td[class~="calendar__actual"]') || !html.includes('data-column="actual"')) throw new Error('Forex Factory Actual parser fallbacks missing.');
 const pngWidth = iconBytes.readUInt32BE(16), pngHeight = iconBytes.readUInt32BE(20);
 if (pngWidth < 128 || pngHeight < 128) throw new Error('App icon source must be at least 128x128.');
