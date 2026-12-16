@@ -26,11 +26,17 @@ jobs:
       - name: Check source
         run: npm run check
       - name: Prepare Windows and web app icon
-        shell: bash
+        shell: pwsh
         run: |
-          mkdir -p build www/icons
-          base64 --decode resources/icon.ico.base64 > build/icon.ico
-          base64 --decode resources/icon-128.png.base64 > www/icons/icon-128.png
+          New-Item -ItemType Directory -Force -Path build, www/icons | Out-Null
+          $pngText = (Get-Content resources/icon-128.png.base64 -Raw).Trim()
+          $png = [Convert]::FromBase64String($pngText)
+          [System.IO.File]::WriteAllBytes("www/icons/icon-128.png", $png)
+          $header = [byte[]](0,0,1,0,1,0,64,64,0,0,1,0,32,0)
+          $size = [BitConverter]::GetBytes([int]$png.Length)
+          $offset = [BitConverter]::GetBytes([int]22)
+          $ico = [byte[]]($header + $size + $offset + $png)
+          [System.IO.File]::WriteAllBytes("build/icon.ico", $ico)
       - name: Build Windows installer
         run: npm run build:windows
       - name: Upload Windows installer
@@ -68,7 +74,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p www/icons
-          base64 --decode resources/icon-128.png.base64 > www/icons/icon-128.png
+          python -c "import base64,pathlib; pathlib.Path('www/icons/icon-128.png').write_bytes(base64.b64decode(pathlib.Path('resources/icon-128.png.base64').read_text().strip(), validate=True))"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "android/app/src/main/res/mipmap-${density}"
             cp www/icons/icon-128.png "android/app/src/main/res/mipmap-${density}/ic_launcher.png"
