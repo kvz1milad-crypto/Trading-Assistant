@@ -23,7 +23,7 @@ const normalizedHtml = normalizePersian(html);
 const required = ['سازنده و توسعه دهنده محمد کواز', 'تمامی حقوق مادی و معنوی محفوظ می باشد'];
 for (const phrase of required) if (!normalizedHtml.includes(normalizePersian(phrase))) throw new Error(`Required footer text missing: ${phrase}`);
 if (!html.includes('mobile-quickbar') || !html.includes('data-sec="money"') || !html.includes('icons/icon-128.png')) throw new Error('Mobile quick navigation or app icon reference missing.');
-const quickItems = [...html.matchAll(/class="[^"]*\\bmobile-quick-item\\b[^"]*"/g)].length;
+const quickItems = [...html.matchAll(/class="[^"]*mobile-quick-item[^"]*"/g)].length;
 if (quickItems !== 5) throw new Error(`Expected exactly five mobile quick buttons, found ${quickItems}.`);
 if (!html.includes('.mobile-quickbar{display:none}') || !html.includes('@media (max-width:768px)')) throw new Error('Mobile quick navigation must be hidden on desktop.');
 const iconBase64 = fs.readFileSync(path.join(root, 'resources', 'icon-128.png.base64'), 'utf8').trim();
