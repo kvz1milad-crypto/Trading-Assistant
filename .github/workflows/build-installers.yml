@@ -25,6 +25,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check source
         run: npm run check
+      - name: Prepare Windows and web app icon
+        shell: bash
+        run: |
+          mkdir -p build www/icons
+          base64 --decode resources/icon.ico.base64 > build/icon.ico
+          base64 --decode resources/icon-128.png.base64 > www/icons/icon-128.png
       - name: Build Windows installer
         run: npm run build:windows
       - name: Upload Windows installer
@@ -58,6 +64,17 @@ jobs:
         run: npm run check
       - name: Generate Android project
         run: npx cap add android
+      - name: Apply supplied Android launcher icon
+        shell: bash
+        run: |
+          mkdir -p www/icons
+          base64 --decode resources/icon-128.png.base64 > www/icons/icon-128.png
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-${density}"
+            cp www/icons/icon-128.png "android/app/src/main/res/mipmap-${density}/ic_launcher.png"
+            cp www/icons/icon-128.png "android/app/src/main/res/mipmap-${density}/ic_launcher_round.png"
+          done
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
       - name: Sync dashboard into Android project
         run: npx cap sync android
       - name: Build release APK
