@@ -1168,7 +1168,7 @@ async function loadCloudWorkspace(account){
   } finally { cloudLoading=false; }
 }
 async function restoreCloudSession(){
-  // توکن‌های بازگشتی از لینک تأیید ایمیل Supabase را پس از ریدایرکت دریافت کن.
+  // نشست ورود Supabase را در شروع برنامه بازیابی کن.
   try{
     const hashParams=new URLSearchParams((location.hash||'').replace(/^#/,'').replace(/^\?/,'') );
     const accessToken=hashParams.get('access_token');
@@ -1205,32 +1205,16 @@ function accountWorkspaceKey(id){ return DB_KEY + '_user_' + encodeURIComponent(
 const todayISO = () => { const d = new Date(); const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,'0'); const day = String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; };
 
 const DEFAULT_DATA = {
-  strategies: [
-    {id:1, pair:'EURUSD', cycle:'سایکل ۱ - لندن', code:'ST-101', title:'شکست ساختار و پولبک', guardCode:'GD-01', guardTitle:'تایید کندل ۱۵ دقیقه', period:'پاییز ۱۴۰۵', winRate:'68%'},
-    {id:2, pair:'XAUUSD', cycle:'سایکل ۲ - نیویورک', code:'ST-204', title:'جمع‌آوری نقدینگی سقف/کف', guardCode:'GD-02', guardTitle:'عدم ورود ۱۵ دقیقه قبل خبر قرمز', period:'پاییز ۱۴۰۵', winRate:'72%'},
-    {id:3, pair:'GBPUSD', cycle:'سایکل ۱ - لندن', code:'ST-105', title:'ناحیه عرضه و تقاضای سشن', guardCode:'GD-01', guardTitle:'تایید کندل ۱۵ دقیقه', period:'زمستان ۱۴۰۵', winRate:'64%'},
-    {id:4, pair:'BTC', cycle:'سایکل ۳ - شبانه', code:'ST-301', title:'واگرایی و شکست روند', guardCode:'GD-03', guardTitle:'حداکثر ریسک ۱ درصد', period:'پاییز ۱۴۰۵', winRate:'60%'},
-    {id:5, pair:'US30', cycle:'سایکل ۲ - نیویورک', code:'ST-401', title:'مومنتوم بازگشایی وال‌استریت', guardCode:'GD-02', guardTitle:'عدم ورود ۱۵ دقیقه قبل خبر قرمز', period:'پاییز ۱۴۰۵', winRate:'70%'}
-  ],
+  // حساب‌های تازه بدون استراتژی، حالت روانی یا آرشیو نمونه ساخته می‌شوند.
+  strategies: [],
   trades: [],
   backtests: [],
-  customWeeks: [
-    {id:1, name:'هفته اول آذر', startDate:'2026-11-22'},
-    {id:2, name:'هفته دوم آذر', startDate:'2026-11-29'},
-    {id:3, name:'هفته سوم آذر', startDate:'2026-12-06'}
-  ],
-  customMonths: [
-    {id:1, name:'آذر ۱۴۰۵', startDate:'2026-11-22'},
-    {id:2, name:'آبان ۱۴۰۵', startDate:'2026-10-23'}
-  ]
+  customWeeks: [],
+  customMonths: []
 };
 
 let db = loadDB();
-db.psy = db.psy || [
-  {id:1, state:'ترس (FOMO / ترس از ضرر)'},
-  {id:2, state:'انتقام‌جویی'},
-  {id:3, state:'طمع'}
-];
+db.psy = Array.isArray(db.psy) ? db.psy : [];
 db.psyRules = db.psyRules || [];
 // مهاجرت قوانین روانی قدیمی به فهرست مستقل قوانین
 (db.psy||[]).forEach(x=>{ if(x.rule && !(db.psyRules||[]).some(r=>r.title===x.state && r.text===x.rule)) db.psyRules.push({id:Date.now()+Math.random(),code:nextAutoCode('P',db.psyRules,'code'),title:x.state,text:x.rule}); });
@@ -1311,11 +1295,12 @@ function getWorkspaceSnapshot(source=db){
 }
 function makeFreshWorkspace(){
   const fresh=cloneData(DEFAULT_DATA);
-  fresh.psy=[
-    {id:1,state:'ترس (FOMO / ترس از ضرر)'},
-    {id:2,state:'انتقام‌جویی'},
-    {id:3,state:'طمع'}
-  ];
+  fresh.strategies=[];
+  fresh.trades=[];
+  fresh.backtests=[];
+  fresh.customWeeks=[];
+  fresh.customMonths=[];
+  fresh.psy=[];
   fresh.psyRules=[];
   fresh.money={capital:10000,riskPct:1,dailyLossPct:3,weeklyLossPct:6};
   fresh.moneyPlans=[
@@ -1382,7 +1367,7 @@ function activateAccount(account,fallbackWorkspace=null){
   }catch(e){}
   if(!workspace) workspace=makeFreshWorkspace();
   db={...makeFreshWorkspace(),...cloneData(workspace),accounts,activeAccountId:selected.id};
-  db.psy=db.psy||[];db.psyRules=db.psyRules||[];
+  db.psy=Array.isArray(db.psy)?db.psy:[];db.psyRules=db.psyRules||[];
   db.money=db.money||{capital:10000,riskPct:1,dailyLossPct:3,weeklyLossPct:6};
   db.moneyPlans=db.moneyPlans||[{id:1,name:'ریسک ثابت ۱٪',risk:1},{id:2,name:'ریسک ۰.۵٪ (محتاطانه)',risk:0.5},{id:3,name:'ریسک ۲٪ (تهاجمی)',risk:2}];
   db.rules=db.rules||[];
@@ -1503,12 +1488,11 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
   if(password.length<8){alert('رمز عبور باید حداقل ۸ کاراکتر باشد.');return;}
   if(!Number.isFinite(capital)||capital<=0){alert('سرمایه اولیه باید بیشتر از صفر باشد.');return;}
   try{
-    // اطلاعات غیرمحرمانه فرم تا زمان تأیید ایمیل نگهداری می‌شود؛ هرگز رمز عبور ذخیره نمی‌شود.
+    // فقط اطلاعات غیرمحرمانه فرم تا دریافت نشست نگهداری می‌شود؛ رمز عبور هرگز ذخیره نمی‌شود.
     localStorage.setItem(SUPABASE_PENDING_SIGNUP_KEY,JSON.stringify({name,email,capital:roundMoney(capital)}));
     const result=await supabaseAuth('register',email,password,name);
     if(!result.session && !result.access_token){
-      alert('ثبت‌نام انجام شد. برای فعال‌سازی حساب، ایمیل تأیید ارسال‌شده را باز کن و سپس وارد شو.');
-      setAccountAuthTab('login'); $('#accountLoginEmail').value=email; return;
+      throw new Error('ثبت‌نام انجام شد اما سرویس نشست ورود صادر نکرد. تأیید ایمیل در تنظیمات Auth هنوز فعال است؛ آن را در Supabase خاموش کن و دوباره تلاش کن.');
     }
     const user=result.user || supabaseSession?.user;
     if(!user?.id) throw new Error('شناسه کاربر از سرویس احراز هویت دریافت نشد.');
