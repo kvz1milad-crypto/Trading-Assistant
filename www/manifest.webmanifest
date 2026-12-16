@@ -11,6 +11,11 @@
   "theme_color": "#040a14",
   "orientation": "any",
   "icons": [
-    {"src":"./icons/icon-128.png","sizes":"64x64","type":"image/png","purpose":"any"}
+    {
+      "src": "./icons/icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
