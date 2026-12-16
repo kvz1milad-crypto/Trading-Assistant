@@ -382,6 +382,29 @@ tr:hover td{background:rgba(255,255,255,0.025)}
     z-index:120;
   }
   .sidebar.open{display:flex}
+  /* Mobile-only: force the menu to be its own vertically scrollable viewport. */
+  #appSidebar.sidebar.open{
+    position:fixed!important;
+    top:58px!important;
+    bottom:calc(74px + env(safe-area-inset-bottom))!important;
+    left:auto!important;
+    right:12px!important;
+    height:auto!important;
+    max-height:none!important;
+    min-height:0!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-y:contain!important;
+    touch-action:pan-y!important;
+    flex:0 0 auto!important;
+    align-content:flex-start;
+  }
+  .mobile-quick-item[data-sec="clock"] .quick-icon{
+    font-size:36px!important;
+    min-height:36px!important;
+    line-height:1!important;
+  }
   .brand{display:block;padding:6px 10px 12px}
   .nav-item{width:100%;white-space:normal;padding:11px 14px}
   .nav-subitem{margin-right:14px;width:calc(100% - 14px)}
@@ -1607,13 +1630,25 @@ const TITLES = {
 function setMobileMenu(open){
   const sidebar = $('#appSidebar');
   const toggle = $('#mobileMenuToggle');
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
   sidebar.classList.toggle('open', !!open);
-  if(window.matchMedia('(max-width: 768px)').matches){
-    sidebar.style.height = 'calc(100dvh - 82px - env(safe-area-inset-bottom))';
+  if(isMobile){
+    /* Use top + bottom rather than a calculated height; this behaves more reliably in Android WebView. */
+    sidebar.style.position = 'fixed';
+    sidebar.style.top = '58px';
+    sidebar.style.bottom = 'calc(74px + env(safe-area-inset-bottom))';
+    sidebar.style.height = 'auto';
     sidebar.style.maxHeight = 'none';
-    sidebar.style.overflowY = 'scroll';
+    sidebar.style.minHeight = '0';
+    sidebar.style.overflowY = 'auto';
+    sidebar.style.overflowX = 'hidden';
     sidebar.style.overscrollBehaviorY = 'contain';
     sidebar.style.webkitOverflowScrolling = 'touch';
+    sidebar.style.touchAction = 'pan-y';
+    sidebar.style.flex = '0 0 auto';
+    if(open) requestAnimationFrame(() => { sidebar.scrollTop = 0; });
+  } else {
+    sidebar.removeAttribute('style');
   }
   toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
