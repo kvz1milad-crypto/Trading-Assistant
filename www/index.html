@@ -1030,7 +1030,7 @@ tr:hover td{background:rgba(255,255,255,0.025)}
         <div class="fg"><label for="accountLoginEmail">ایمیل</label><input type="email" id="accountLoginEmail" maxlength="120" required autocomplete="username" placeholder="name@example.com" dir="ltr"></div>
         <div class="fg"><label for="accountLoginPassword">رمز عبور</label><input type="password" id="accountLoginPassword" maxlength="128" required autocomplete="current-password" dir="ltr"></div>
       </div>
-      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button></div>
+      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button><button class="btn sm" type="button" id="forgotPasswordBtn">فراموشی رمز عبور</button></div>
     </form>
   </div>
 </div>
@@ -1321,24 +1321,31 @@ function makeFreshWorkspace(){
   return fresh;
 }
 function cleanBundledSampleTransactions(target=db){
+  const active=(target.accounts||[]).find(a=>String(a.id)===String(target.activeAccountId));
+  // اطلاعات نمونه فقط از حساب‌های غیر اصلی پاک می‌شوند؛ حساب اصلی دست‌نخورده می‌ماند.
+  if(!active?.email || String(active.email).toLowerCase()==='kvz1milad@gmail.com') return;
   const sampleTrades=[
-    [1,'XAUUSD','ST-204',0.20,2645.5,'open',0],
-    [2,'EURUSD','ST-101',0.50,1.0840,'open',0],
-    [3,'XAUUSD','ST-204',0.30,2632.0,'win',240],
-    [4,'GBPUSD','ST-105',0.40,1.2690,'loss',-100],
-    [5,'US30','ST-401',0.15,43850,'incomplete',15],
-    [6,'EURUSD','ST-101',0.50,1.0790,'win',190],
-    [7,'BTC','ST-301',0.10,94200,'win',320]
+    [1,'XAUUSD',['ST-204','E-102'],0.20,2645.5,'open',0],
+    [2,'EURUSD',['ST-101','E-101'],0.50,1.0840,'open',0],
+    [3,'XAUUSD',['ST-204','E-102'],0.30,2632.0,'win',240],
+    [4,'GBPUSD',['ST-105','E-103'],0.40,1.2690,'loss',-100],
+    [5,'US30',['ST-401','E-105'],0.15,43850,'incomplete',15],
+    [6,'EURUSD',['ST-101','E-101'],0.50,1.0790,'win',190],
+    [7,'BTC',['ST-301','E-104'],0.10,94200,'win',320]
   ];
   const sampleBacktests=[
-    [1,'XAUUSD','ST-204','win',2.5],[2,'XAUUSD','ST-204','win',2.0],
-    [3,'XAUUSD','ST-204','loss',-1.0],[4,'XAUUSD','ST-204','incomplete',0],
-    [5,'EURUSD','ST-101','win',2.2],[6,'EURUSD','ST-101','loss',-1.0]
+    [1,'XAUUSD',['ST-204','E-102'],'win',2.5],[2,'XAUUSD',['ST-204','E-102'],'win',2.0],
+    [3,'XAUUSD',['ST-204','E-102'],'loss',-1.0],[4,'XAUUSD',['ST-204','E-102'],'incomplete',0],
+    [5,'EURUSD',['ST-101','E-101'],'win',2.2],[6,'EURUSD',['ST-101','E-101'],'loss',-1.0]
   ];
-  const tradeKey=t=>sampleTrades.some(x=>Number(t.id)===x[0]&&t.sym===x[1]&&t.strCode===x[2]&&Number(t.lot)===x[3]&&Number(t.entry)===x[4]&&t.status===x[5]&&Number(t.pnl||0)===x[6]);
-  const backKey=b=>sampleBacktests.some(x=>Number(b.id)===x[0]&&b.pair===x[1]&&b.strCode===x[2]&&b.type===x[3]&&Number(b.r)===x[4]);
+  const tradeKey=t=>sampleTrades.some(x=>Number(t.id)===x[0]&&t.sym===x[1]&&x[2].includes(t.strCode)&&Number(t.lot)===x[3]&&Number(t.entry)===x[4]&&t.status===x[5]&&Number(t.pnl||0)===x[6]);
+  const backKey=b=>sampleBacktests.some(x=>Number(b.id)===x[0]&&b.pair===x[1]&&x[2].includes(b.strCode)&&b.type===x[3]&&Number(b.r)===x[4]);
   target.trades=(target.trades||[]).filter(t=>!tradeKey(t));
   target.backtests=(target.backtests||[]).filter(b=>!backKey(b));
+  const bundledStrategyCodes=new Set(['E-101','E-102','E-103','E-104','E-105','ST-101','ST-204','ST-105','ST-301','ST-401']);
+  if((target.strategies||[]).length===5 && target.strategies.every(x=>bundledStrategyCodes.has(String(x.code)))) target.strategies=[];
+  if((target.psy||[]).length===3 && target.psy.every(x=>/^P-10[1-3]$/.test(String(x.code||'')) || [1,2,3].includes(Number(x.id)))) target.psy=[];
+  target.psyRules=Array.isArray(target.psyRules)?target.psyRules:[];
 }
 function saveDB(){
   cleanBundledSampleTransactions(db);
@@ -1524,6 +1531,17 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
     if(!cloudFound) await writeCloudWorkspace();
     alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
   }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
+});
+$('#forgotPasswordBtn').addEventListener('click',async()=>{
+  const email=$('#accountLoginEmail').value.trim().toLowerCase();
+  if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
+  const button=$('#forgotPasswordBtn');button.disabled=true;button.textContent='در حال ارسال...';
+  try{
+    const redirectTo=location.origin+location.pathname;
+    await supabaseRequest('/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({email})},false);
+    alert('اگر این ایمیل در سیستم ثبت شده باشد، لینک بازیابی رمز عبور برای آن ارسال می‌شود.');
+  }catch(error){alert(error.message||'ارسال لینک بازیابی انجام نشد.');}
+  finally{button.disabled=false;button.textContent='فراموشی رمز عبور';}
 });
 $('#accountInfoClose').addEventListener('click',closeAccountInfo);
 $('#accountInfoCancel').addEventListener('click',closeAccountInfo);
