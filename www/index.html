@@ -1035,6 +1035,15 @@ tr:hover td{background:rgba(255,255,255,0.025)}
   </div>
 </div>
 
+<div class="trade-modal-backdrop" id="passwordResetModal" role="dialog" aria-modal="true" aria-labelledby="passwordResetTitle">
+  <form class="trade-modal account-modal" id="passwordResetForm">
+    <div class="card-h"><h3 id="passwordResetTitle">تعیین رمز عبور جدید</h3></div>
+    <p class="account-modal-note">رمز جدید حساب را وارد کن. پس از ذخیره می‌توانی با رمز جدید وارد شوی.</p>
+    <div class="fg"><label for="newAccountPassword">رمز عبور جدید</label><input type="password" id="newAccountPassword" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+    <div class="fg" style="margin-top:10px"><label for="confirmAccountPassword">تکرار رمز عبور جدید</label><input type="password" id="confirmAccountPassword" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+    <div class="modal-actions"><button class="btn p" type="submit">ذخیره رمز جدید</button></div>
+  </form>
+</div>
 <div class="trade-modal-backdrop" id="accountInfoModal" role="dialog" aria-modal="true" aria-labelledby="accountInfoTitle">
   <form class="trade-modal account-modal" id="accountInfoForm">
     <div class="card-h"><h3 id="accountInfoTitle">اطلاعات حساب</h3><button type="button" class="btn sm" id="accountInfoClose">✕</button></div>
@@ -1168,11 +1177,13 @@ async function loadCloudWorkspace(account){
   } finally { cloudLoading=false; }
 }
 async function restoreCloudSession(){
-  // نشست ورود Supabase را در شروع برنامه بازیابی کن.
+  // نشست ورود و لینک بازیابی رمز Supabase را بازیابی کن.
+  let recoveryLink=false;
   try{
     const hashParams=new URLSearchParams((location.hash||'').replace(/^#/,'').replace(/^\?/,'') );
     const accessToken=hashParams.get('access_token');
     const refreshToken=hashParams.get('refresh_token');
+    recoveryLink=hashParams.get('type')==='recovery';
     if(accessToken && refreshToken){
       persistSupabaseSession({access_token:accessToken,refresh_token:refreshToken,token_type:hashParams.get('token_type')||'bearer',expires_in:Number(hashParams.get('expires_in')||3600)});
       history.replaceState(null,'',location.pathname+location.search);
@@ -1182,6 +1193,7 @@ async function restoreCloudSession(){
   try{
     const user=await supabaseRequest('/auth/v1/user');
     supabaseSession.user=user; persistSupabaseSession(supabaseSession);
+    if(recoveryLink){ $('#passwordResetModal').classList.add('open'); $('#newAccountPassword').focus(); }
     let account=(db.accounts||[]).find(a=>String(a.id)===String(user.id));
     let pending={};
     try{ pending=JSON.parse(localStorage.getItem(SUPABASE_PENDING_SIGNUP_KEY)||'{}')||{}; }catch(e){}
@@ -1542,6 +1554,20 @@ $('#forgotPasswordBtn').addEventListener('click',async()=>{
     alert('اگر این ایمیل در سیستم ثبت شده باشد، لینک بازیابی رمز عبور برای آن ارسال می‌شود.');
   }catch(error){alert(error.message||'ارسال لینک بازیابی انجام نشد.');}
   finally{button.disabled=false;button.textContent='فراموشی رمز عبور';}
+});
+$('#passwordResetForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const password=$('#newAccountPassword').value;
+  const confirm=$('#confirmAccountPassword').value;
+  if(password.length<8){alert('رمز عبور باید حداقل ۸ کاراکتر باشد.');return;}
+  if(password!==confirm){alert('تکرار رمز عبور با رمز جدید یکسان نیست.');return;}
+  const button=$('#passwordResetForm button[type="submit"]');button.disabled=true;button.textContent='در حال ذخیره...';
+  try{
+    await supabaseRequest('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})});
+    $('#passwordResetModal').classList.remove('open');$('#passwordResetForm').reset();
+    alert('رمز عبور با موفقیت تغییر کرد. از این پس با رمز جدید وارد شو.');
+  }catch(error){alert(error.message||'تغییر رمز عبور انجام نشد.');}
+  finally{button.disabled=false;button.textContent='ذخیره رمز جدید';}
 });
 $('#accountInfoClose').addEventListener('click',closeAccountInfo);
 $('#accountInfoCancel').addEventListener('click',closeAccountInfo);
