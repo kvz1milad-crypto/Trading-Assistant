@@ -1122,8 +1122,12 @@ function persistSupabaseSession(session){
 function getAuthRedirectUrl(){ return 'https://hidden-star-6b1f.kvz1milad.workers.dev/'; }
 async function supabaseRequest(path, options={}, retry=true){
   const headers = Object.assign({'apikey':SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'}, options.headers||{});
-  if(supabaseSession && supabaseSession.access_token) headers.Authorization = 'Bearer ' + supabaseSession.access_token;
-  else headers.Authorization = 'Bearer ' + SUPABASE_PUBLISHABLE_KEY;
+  // اگر درخواست خودش Authorization تعیین کرده (مثلاً درخواست عمومی Auth)، نشست قبلی نباید آن را بازنویسی کند.
+  const hasExplicitAuthorization = Object.keys(headers).some(key=>key.toLowerCase()==='authorization');
+  if(!hasExplicitAuthorization){
+    if(supabaseSession && supabaseSession.access_token) headers.Authorization = 'Bearer ' + supabaseSession.access_token;
+    else headers.Authorization = 'Bearer ' + SUPABASE_PUBLISHABLE_KEY;
+  }
   const response = await fetch(SUPABASE_URL + path, Object.assign({}, options, {headers}));
   if(response.status===401 && retry && supabaseSession && supabaseSession.refresh_token){
     const refresh = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
@@ -1514,7 +1518,10 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
     const result=await supabaseAuth('register',email,password,name,redirectTo);
     if(!result.session && !result.access_token){
       const identities=result.user?.identities;
-      if(Array.isArray(identities) && identities.length===0) throw new Error('این ایمیل قبلاً در این حساب ثبت شده است؛ با همین ایمیل دوباره ثبت‌نام نکن و از بخش ورود استفاده کن.');
+      if(Array.isArray(identities) && identities.length===0){
+        localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
+        throw new Error('این ایمیل قبلاً در این حساب ثبت شده است؛ با همین ایمیل دوباره ثبت‌نام نکن و از بخش ورود استفاده کن.');
+      }
       throw new Error('ثبت‌نام بدون تأیید ایمیل فعال نشده است. تنظیم Confirm email در تنظیمات Auth سرور باید خاموش شود؛ تا آن زمان حساب بدون نشست وارد نمی‌شود.');
     }
     const user=result.user || supabaseSession?.user;
@@ -1529,7 +1536,8 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
     alert('حساب با موفقیت ساخته شد و همگام‌سازی ابری فعال است.');
   }catch(error){
     const message=String(error.message||'');
-    if(/already registered|already exists|user exists|duplicate key|email.*taken|already been registered/i.test(message)){
+    if(/already registered|already exists|user exists|user_already_exists|duplicate key|email.*taken|already been registered/i.test(message)){
+      localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
       alert('این ایمیل قبلاً حساب داشته است؛ ثبت‌نام مجدد مجاز نیست. از بخش ورود استفاده کن.');
     }else alert(message||'ثبت حساب انجام نشد. دوباره تلاش کن.');
   }
