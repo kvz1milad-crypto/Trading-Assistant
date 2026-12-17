@@ -1030,7 +1030,7 @@ tr:hover td{background:rgba(255,255,255,0.025)}
         <div class="fg"><label for="accountLoginEmail">ایمیل</label><input type="email" id="accountLoginEmail" maxlength="120" required autocomplete="username" placeholder="name@example.com" dir="ltr"></div>
         <div class="fg"><label for="accountLoginPassword">رمز عبور</label><input type="password" id="accountLoginPassword" maxlength="128" required autocomplete="current-password" dir="ltr"></div>
       </div>
-      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button><button class="btn sm" type="button" id="forgotPasswordBtn">فراموشی رمز عبور</button></div>
+      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button><button class="btn sm" type="button" id="resendVerificationBtn">ارسال مجدد ایمیل تأیید</button><button class="btn sm" type="button" id="forgotPasswordBtn">فراموشی رمز عبور</button></div>
     </form>
   </div>
 </div>
@@ -1137,8 +1137,8 @@ async function supabaseRequest(path, options={}, retry=true){
   if(!response.ok) throw new Error(data?.msg || data?.message || data?.error_description || data?.error || `Supabase error ${response.status}`);
   return data;
 }
-async function supabaseAuth(mode,email,password,name){
-  const path = mode==='register' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
+async function supabaseAuth(mode,email,password,name,redirectTo){
+  const path = mode==='register' ? '/auth/v1/signup'+(redirectTo?'?redirect_to='+encodeURIComponent(redirectTo):'') : '/auth/v1/token?grant_type=password';
   const body = mode==='register' ? {email,password,data:{full_name:name}} : {email,password};
   const result = await supabaseRequest(path,{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify(body)},false);
   if(result.session) { if(result.user) result.session.user=result.user; persistSupabaseSession(result.session); }
@@ -1509,9 +1509,13 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
   try{
     // فقط اطلاعات غیرمحرمانه فرم تا دریافت نشست نگهداری می‌شود؛ رمز عبور هرگز ذخیره نمی‌شود.
     localStorage.setItem(SUPABASE_PENDING_SIGNUP_KEY,JSON.stringify({name,email,capital:roundMoney(capital)}));
-    const result=await supabaseAuth('register',email,password,name);
+    const redirectTo=location.origin+location.pathname;
+    const result=await supabaseAuth('register',email,password,name,redirectTo);
     if(!result.session && !result.access_token){
-      throw new Error('ثبت‌نام انجام شد اما سرویس نشست ورود صادر نکرد. تأیید ایمیل در تنظیمات Auth هنوز فعال است؛ آن را در Supabase خاموش کن و دوباره تلاش کن.');
+      setAccountAuthTab('login');
+      $('#accountLoginEmail').value=email;
+      alert('ثبت‌نام انجام شد. لینک تأیید به ایمیل شما ارسال شده است. صندوق ورودی و پوشه هرزنامه را بررسی کن؛ اگر ایمیل نرسید از گزینه «ارسال مجدد ایمیل تأیید» استفاده کن.');
+      return;
     }
     const user=result.user || supabaseSession?.user;
     if(!user?.id) throw new Error('شناسه کاربر از سرویس احراز هویت دریافت نشد.');
@@ -1543,6 +1547,16 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
     if(!cloudFound) await writeCloudWorkspace();
     alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
   }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
+});
+$('#resendVerificationBtn').addEventListener('click',async()=>{
+  const email=$('#accountLoginEmail').value.trim().toLowerCase();
+  if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
+  const button=$('#resendVerificationBtn');button.disabled=true;button.textContent='در حال ارسال...';
+  try{
+    await supabaseRequest('/auth/v1/resend',{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({type:'signup',email})},false);
+    alert('درخواست ارسال مجدد ایمیل تأیید ثبت شد. صندوق ورودی و پوشه هرزنامه را بررسی کن.');
+  }catch(error){alert(error.message||'ارسال مجدد ایمیل تأیید انجام نشد.');}
+  finally{button.disabled=false;button.textContent='ارسال مجدد ایمیل تأیید';}
 });
 $('#forgotPasswordBtn').addEventListener('click',async()=>{
   const email=$('#accountLoginEmail').value.trim().toLowerCase();
