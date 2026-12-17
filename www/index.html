@@ -1119,6 +1119,7 @@ function persistSupabaseSession(session){
   if(session) localStorage.setItem(SUPABASE_SESSION_KEY, JSON.stringify(session));
   else localStorage.removeItem(SUPABASE_SESSION_KEY);
 }
+function getAuthRedirectUrl(){ return 'https://hidden-star-6b1f.kvz1milad.workers.dev/'; }
 async function supabaseRequest(path, options={}, retry=true){
   const headers = Object.assign({'apikey':SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'}, options.headers||{});
   if(supabaseSession && supabaseSession.access_token) headers.Authorization = 'Bearer ' + supabaseSession.access_token;
@@ -1509,7 +1510,7 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
   try{
     // فقط اطلاعات غیرمحرمانه فرم تا دریافت نشست نگهداری می‌شود؛ رمز عبور هرگز ذخیره نمی‌شود.
     localStorage.setItem(SUPABASE_PENDING_SIGNUP_KEY,JSON.stringify({name,email,capital:roundMoney(capital)}));
-    const redirectTo=location.origin+location.pathname;
+    const redirectTo=getAuthRedirectUrl();
     const result=await supabaseAuth('register',email,password,name,redirectTo);
     if(!result.session && !result.access_token){
       setAccountAuthTab('login');
@@ -1563,7 +1564,7 @@ $('#forgotPasswordBtn').addEventListener('click',async()=>{
   if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
   const button=$('#forgotPasswordBtn');button.disabled=true;button.textContent='در حال ارسال...';
   try{
-    const redirectTo=location.origin+location.pathname;
+    const redirectTo=getAuthRedirectUrl();
     await supabaseRequest('/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({email})},false);
     alert('اگر این ایمیل در سیستم ثبت شده باشد، لینک بازیابی رمز عبور برای آن ارسال می‌شود.');
   }catch(error){alert(error.message||'ارسال لینک بازیابی انجام نشد.');}
