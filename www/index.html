@@ -1030,7 +1030,7 @@ tr:hover td{background:rgba(255,255,255,0.025)}
         <div class="fg"><label for="accountLoginEmail">ایمیل</label><input type="email" id="accountLoginEmail" maxlength="120" required autocomplete="username" placeholder="name@example.com" dir="ltr"></div>
         <div class="fg"><label for="accountLoginPassword">رمز عبور</label><input type="password" id="accountLoginPassword" maxlength="128" required autocomplete="current-password" dir="ltr"></div>
       </div>
-      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button><button class="btn sm" type="button" id="resendVerificationBtn">ارسال مجدد ایمیل تأیید</button><button class="btn sm" type="button" id="forgotPasswordBtn">فراموشی رمز عبور</button></div>
+      <div class="modal-actions"><button class="btn p" type="submit">ورود به حساب</button><button class="btn sm" type="button" id="forgotPasswordBtn">فراموشی رمز عبور</button></div>
     </form>
   </div>
 </div>
@@ -1513,10 +1513,9 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
     const redirectTo=getAuthRedirectUrl();
     const result=await supabaseAuth('register',email,password,name,redirectTo);
     if(!result.session && !result.access_token){
-      setAccountAuthTab('login');
-      $('#accountLoginEmail').value=email;
-      alert('ثبت‌نام انجام شد. لینک تأیید به ایمیل شما ارسال شده است. صندوق ورودی و پوشه هرزنامه را بررسی کن؛ اگر ایمیل نرسید از گزینه «ارسال مجدد ایمیل تأیید» استفاده کن.');
-      return;
+      const identities=result.user?.identities;
+      if(Array.isArray(identities) && identities.length===0) throw new Error('این ایمیل قبلاً در این حساب ثبت شده است؛ با همین ایمیل دوباره ثبت‌نام نکن و از بخش ورود استفاده کن.');
+      throw new Error('ثبت‌نام بدون تأیید ایمیل فعال نشده است. تنظیم Confirm email در تنظیمات Auth سرور باید خاموش شود؛ تا آن زمان حساب بدون نشست وارد نمی‌شود.');
     }
     const user=result.user || supabaseSession?.user;
     if(!user?.id) throw new Error('شناسه کاربر از سرویس احراز هویت دریافت نشد.');
@@ -1528,7 +1527,12 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
     const cloudFound=await loadCloudWorkspace(account);
     if(!cloudFound) await writeCloudWorkspace();
     alert('حساب با موفقیت ساخته شد و همگام‌سازی ابری فعال است.');
-  }catch(error){ alert(error.message||'ثبت حساب انجام نشد. دوباره تلاش کن.'); }
+  }catch(error){
+    const message=String(error.message||'');
+    if(/already registered|already exists|user exists|duplicate key|email.*taken|already been registered/i.test(message)){
+      alert('این ایمیل قبلاً حساب داشته است؛ ثبت‌نام مجدد مجاز نیست. از بخش ورود استفاده کن.');
+    }else alert(message||'ثبت حساب انجام نشد. دوباره تلاش کن.');
+  }
 });
 $('#accountLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -1548,16 +1552,6 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
     if(!cloudFound) await writeCloudWorkspace();
     alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
   }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
-});
-$('#resendVerificationBtn').addEventListener('click',async()=>{
-  const email=$('#accountLoginEmail').value.trim().toLowerCase();
-  if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
-  const button=$('#resendVerificationBtn');button.disabled=true;button.textContent='در حال ارسال...';
-  try{
-    await supabaseRequest('/auth/v1/resend',{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({type:'signup',email})},false);
-    alert('درخواست ارسال مجدد ایمیل تأیید ثبت شد. صندوق ورودی و پوشه هرزنامه را بررسی کن.');
-  }catch(error){alert(error.message||'ارسال مجدد ایمیل تأیید انجام نشد.');}
-  finally{button.disabled=false;button.textContent='ارسال مجدد ایمیل تأیید';}
 });
 $('#forgotPasswordBtn').addEventListener('click',async()=>{
   const email=$('#accountLoginEmail').value.trim().toLowerCase();
