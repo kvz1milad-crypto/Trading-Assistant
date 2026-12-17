@@ -562,6 +562,7 @@ tr:hover td{background:rgba(255,255,255,0.025)}
         </button>
         <div class="account-menu" id="accountMenu" role="menu">
           <button type="button" id="accountInfoButton" role="menuitem">اطلاعات حساب</button>
+          <button type="button" id="accountDeleteButton" class="account-logout" role="menuitem">حذف حساب کاربری</button>
           <button type="button" class="account-logout" id="accountLogoutButton" role="menuitem">خروج</button>
         </div>
       </div>
@@ -1480,6 +1481,37 @@ $('#accountButton').addEventListener('click',()=>{
   $('#accountButton').setAttribute('aria-expanded',open?'true':'false');
 });
 $('#accountInfoButton').addEventListener('click',openAccountInfo);
+$('#accountDeleteButton').addEventListener('click',async()=>{
+  const account=getActiveAccount();
+  if(!account || !supabaseSession?.access_token){alert('برای حذف حساب ابتدا وارد حساب کاربری شو.');return;}
+  $('#accountMenu').classList.remove('open');
+  const email=String(account.email||supabaseSession.user?.email||'').trim().toLowerCase();
+  if(!email){alert('ایمیل حساب پیدا نشد؛ حذف انجام نشد.');return;}
+  if(!confirm('هشدار: تمام اطلاعات ابری، معاملات، گزارش‌ها و خود حساب کاربری '+email+' برای همیشه حذف می‌شود و قابل بازیابی نیست. ادامه می‌دهی؟')) return;
+  const confirmation=prompt('برای تأیید حذف دائمی، ایمیل همین حساب را دقیقاً وارد کن:\n'+email);
+  if(confirmation===null || confirmation.trim().toLowerCase()!==email){alert('ایمیل مطابقت نداشت؛ حساب حذف نشد.');return;}
+  const password=prompt('برای تأیید مالکیت حساب، رمز عبور فعلی را وارد کن:');
+  if(password===null || !password){alert('رمز عبور وارد نشد؛ حساب حذف نشد.');return;}
+  const button=$('#accountDeleteButton'); button.disabled=true;
+  try{
+    await flushCloudSave();
+    const response=await fetch(SUPABASE_URL+'/functions/v1/delete-account',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+supabaseSession.access_token},
+      body:JSON.stringify({password})
+    });
+    let result={}; try{result=await response.json();}catch(e){}
+    if(!response.ok) throw new Error(result.error||'حذف حساب انجام نشد.');
+    persistSupabaseSession(null);
+    localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
+    const savedAccounts=(db.accounts||[]).filter(a=>String(a.id)!==String(account.id));
+    db={...makeFreshWorkspace(),accounts:savedAccounts,activeAccountId:null};
+    saveDB(); renderAll();
+    alert('حساب کاربری و اطلاعات ابری آن با موفقیت حذف شد. اکنون می‌توانی با همان ایمیل دوباره ثبت‌نام کنی.');
+  }catch(error){
+    alert(error.message||'حذف حساب انجام نشد. دوباره تلاش کن.');
+  }finally{button.disabled=false;}
+});
 $('#accountLogoutButton').addEventListener('click',async()=>{
   if(!getActiveAccount()) return;
   if(!confirm('از حساب فعلی خارج می‌شوی. اطلاعات و موجودی آن در فضای ابری ذخیره می‌ماند. ادامه می‌دهی؟')) return;
