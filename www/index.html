@@ -1488,9 +1488,7 @@ $('#accountDeleteButton').addEventListener('click',async()=>{
   const email=String(account.email||supabaseSession.user?.email||'').trim().toLowerCase();
   if(!email){alert('ایمیل حساب پیدا نشد؛ حذف انجام نشد.');return;}
   if(!confirm('هشدار: تمام اطلاعات ابری، معاملات، گزارش‌ها و خود حساب کاربری '+email+' برای همیشه حذف می‌شود و قابل بازیابی نیست. ادامه می‌دهی؟')) return;
-  const confirmation=prompt('برای تأیید حذف دائمی، ایمیل همین حساب را دقیقاً وارد کن:\n'+email);
-  if(confirmation===null || confirmation.trim().toLowerCase()!==email){alert('ایمیل مطابقت نداشت؛ حساب حذف نشد.');return;}
-  const password=prompt('برای تأیید مالکیت حساب، رمز عبور فعلی را وارد کن:');
+  const password=prompt('برای تأیید حذف حساب، فقط رمز عبور فعلی را وارد کن:');
   if(password===null || !password){alert('رمز عبور وارد نشد؛ حساب حذف نشد.');return;}
   const button=$('#accountDeleteButton'); button.disabled=true;
   try{
