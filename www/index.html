@@ -1593,7 +1593,7 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
 });
 $('#forgotPasswordBtn').addEventListener('click',async()=>{
   const email=$('#accountLoginEmail').value.trim().toLowerCase();
-  if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
+  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
   const button=$('#forgotPasswordBtn');button.disabled=true;button.textContent='در حال ارسال...';
   try{
     const redirectTo=getAuthRedirectUrl();
