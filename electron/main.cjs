@@ -42,7 +42,9 @@ function startLocalServer() {
   });
   return new Promise((resolve, reject) => {
     localServer.once('error', reject);
-    localServer.listen(0, '127.0.0.1', () => {
+    // A fixed localhost origin keeps browser storage and the Supabase session
+    // available after the app is closed and opened again.
+    localServer.listen(43127, '127.0.0.1', () => {
       localServer.removeListener('error', reject);
       resolve(localServer.address().port);
     });
