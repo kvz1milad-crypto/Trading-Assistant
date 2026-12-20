@@ -1591,16 +1591,15 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
     alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
   }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
 });
-$('#forgotPasswordBtn').addEventListener('click',async()=>{
-  const email=$('#accountLoginEmail').value.trim().toLowerCase();
-  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('ابتدا ایمیل حساب را در کادر ورود وارد کن.');$('#accountLoginEmail').focus();return;}
-  const button=$('#forgotPasswordBtn');button.disabled=true;button.textContent='در حال ارسال...';
-  try{
-    const redirectTo=getAuthRedirectUrl();
-    await supabaseRequest('/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({email})},false);
-    alert('اگر این ایمیل در سیستم ثبت شده باشد، لینک بازیابی رمز عبور برای آن ارسال می‌شود.');
-  }catch(error){alert(error.message||'ارسال لینک بازیابی انجام نشد.');}
-  finally{button.disabled=false;button.textContent='فراموشی رمز عبور';}
+$('#forgotPasswordBtn').addEventListener('click',()=>{
+  if(!supabaseSession?.access_token || !getActiveAccount()){
+    alert('برای تغییر رمز عبور، ابتدا وارد حساب کاربری خودت شو. در حال حاضر تغییر رمز بدون ارسال ایمیل فقط برای حسابی امکان‌پذیر است که نشست معتبر آن روی همین دستگاه فعال باشد.');
+    return;
+  }
+  $('#accountAuthModal').classList.remove('open');
+  $('#passwordResetForm').reset();
+  $('#passwordResetModal').classList.add('open');
+  $('#newAccountPassword').focus();
 });
 $('#passwordResetForm').addEventListener('submit',async e=>{
   e.preventDefault();
