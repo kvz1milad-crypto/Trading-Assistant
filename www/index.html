@@ -1222,7 +1222,7 @@ async function refreshCloudWorkspaceIfNewer(){
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshCloudWorkspaceIfNewer(); });
 window.addEventListener('focus',()=>refreshCloudWorkspaceIfNewer());
-setInterval(()=>{ if(!document.hidden) refreshCloudWorkspaceIfNewer(); },30000);
+setInterval(()=>{ if(!document.hidden) refreshCloudWorkspaceIfNewer(); },5000);
 
 async function restoreCloudSession(){
   // نشست ورود و لینک بازیابی رمز Supabase را بازیابی کن.
