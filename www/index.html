@@ -1253,14 +1253,14 @@ async function restoreCloudSession(){
     }
     if(pendingMatches) localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
     cloudSwitching=true;
+    cloudLastUpdatedAt=null; cloudLocalDirty=false; cloudLocalRevision++;
+    let cloudFound=false;
     try{
       db.activeAccountId=user.id; saveDB();
-      const cloudFound=await loadCloudWorkspace(account);
-      if(!cloudFound){
-        if(pendingMatches && db.money) db.money.capital=account.initialCapital;
-        await writeCloudWorkspace();
-      }
+      cloudFound=await loadCloudWorkspace(account);
+      if(!cloudFound && pendingMatches && db.money) db.money.capital=account.initialCapital;
     } finally { cloudSwitching=false; }
+    if(!cloudFound) await writeCloudWorkspace();
     renderAll();
   }catch(error){ console.warn('Cloud session restore failed:',error); }
 }
@@ -1605,12 +1605,14 @@ $('#accountRegisterForm').addEventListener('submit',async e=>{
     const account={id:user.id,name,email,initialCapital:roundMoney(capital),balance:roundMoney(capital),createdAt:user.created_at||new Date().toISOString()};
     db.accounts=(db.accounts||[]).filter(a=>String(a.id)!==String(user.id)); db.accounts.push(account);
     cloudSwitching=true;
+    cloudLastUpdatedAt=null; cloudLocalDirty=false; cloudLocalRevision++;
+    let cloudFound=false;
     try{
       activateAccount(account,makeFreshWorkspace());
       localStorage.removeItem(SUPABASE_PENDING_SIGNUP_KEY);
-      const cloudFound=await loadCloudWorkspace(account);
-      if(!cloudFound) await writeCloudWorkspace();
+      cloudFound=await loadCloudWorkspace(account);
     } finally { cloudSwitching=false; }
+    if(!cloudFound) await writeCloudWorkspace();
     alert('حساب با موفقیت ساخته شد و همگام‌سازی ابری فعال است.');
   }catch(error){
     const message=String(error.message||'');
@@ -1634,11 +1636,13 @@ $('#accountLoginForm').addEventListener('submit',async e=>{
     if(!account){account={id:user.id,name:user.user_metadata?.full_name||email.split('@')[0],email,initialCapital:10000,balance:10000,createdAt:user.created_at||new Date().toISOString()};db.accounts.push(account);}
     account.email=email; account.name=account.name||user.user_metadata?.full_name||email.split('@')[0];
     cloudSwitching=true;
+    cloudLastUpdatedAt=null; cloudLocalDirty=false; cloudLocalRevision++;
+    let cloudFound=false;
     try{
       activateAccount(account,makeFreshWorkspace());
-      const cloudFound=await loadCloudWorkspace(account);
-      if(!cloudFound) await writeCloudWorkspace();
+      cloudFound=await loadCloudWorkspace(account);
     } finally { cloudSwitching=false; }
+    if(!cloudFound) await writeCloudWorkspace();
     alert('ورود موفق بود؛ اطلاعات حساب از فضای ابری بارگذاری شد.');
   }catch(error){alert(error.message||'ورود انجام نشد. ایمیل و رمز عبور را بررسی کن.');}
 });
